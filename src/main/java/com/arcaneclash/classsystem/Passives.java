@@ -1,0 +1,86 @@
+package com.arcaneclash.classsystem;
+
+import com.arcaneclash.ArcaneClash;
+import com.arcaneclash.game.PlayerProfile;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+
+/**
+ * Placeholder passives used by the four Hogwarts house classes. They apply a
+ * long lasting vanilla effect at the start of each round and are meant to be
+ * replaced by the final class design.
+ */
+public final class Passives {
+    private static final int ROUND_DURATION = 24_000;
+    private static boolean initialized;
+
+    private Passives() {
+    }
+
+    public static void init() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
+
+        register("gryffindor_courage", MobEffects.DAMAGE_BOOST, 0);
+        register("slytherin_cunning", MobEffects.MOVEMENT_SPEED, 0);
+        register("ravenclaw_insight", MobEffects.DIG_SPEED, 0);
+        register("hufflepuff_loyalty", MobEffects.DAMAGE_RESISTANCE, 0);
+        register("voldemort_presence", MobEffects.DAMAGE_RESISTANCE, 0);
+        register("bellatrix_frenzy", MobEffects.MOVEMENT_SPEED, 0);
+        register("cedric_hufflepuff_trait", MobEffects.REGENERATION, 0);
+        register("luna_keen_eye", MobEffects.NIGHT_VISION, 0);
+        register("snape_potions", MobEffects.DAMAGE_RESISTANCE, 0);
+        register("lucius_dueling_reflex", MobEffects.DAMAGE_RESISTANCE, 0);
+        register("barty_disguise", MobEffects.MOVEMENT_SPEED, 0);
+        register("muggle_intuition", MobEffects.DAMAGE_RESISTANCE, 0);
+        register("artifact_master", MobEffects.DIG_SPEED, 0);
+        register("yuji_fist", MobEffects.DAMAGE_BOOST, 0);
+        register("nobara_resonance", MobEffects.DAMAGE_BOOST, 0);
+        register("nanami_ratio", MobEffects.DAMAGE_BOOST, 0);
+        register("mahito_soul", MobEffects.MOVEMENT_SPEED, 0);
+        register("sukuna_pressure", MobEffects.DAMAGE_BOOST, 0);
+
+        PassiveRegistry.register(new PatronusResonancePassive(
+                ArcaneClash.id("harry_patronus_resonance")));
+    }
+
+    private static void register(String path, Holder<MobEffect> effect, int amplifier) {
+        ResourceLocation id = ArcaneClash.id(path);
+        PassiveRegistry.register(new EffectPassive(id, effect, amplifier));
+    }
+
+    private record EffectPassive(
+            ResourceLocation id,
+            Holder<MobEffect> effect,
+            int amplifier
+    ) implements Passive {
+        @Override
+        public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+            player.addEffect(new MobEffectInstance(effect, ROUND_DURATION, amplifier,
+                    false, false, true));
+        }
+    }
+
+    /**
+     * Harry's patronus resonance: general resistance plus reduced post-shield
+     * killing-curse damage.
+     */
+    private record PatronusResonancePassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                    ROUND_DURATION, 0, false, false, true));
+        }
+
+        @Override
+        public double deathCurseDamageMultiplier(PlayerProfile profile) {
+            return 0.7;
+        }
+    }
+}

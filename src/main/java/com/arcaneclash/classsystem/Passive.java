@@ -1,0 +1,38 @@
+package com.arcaneclash.classsystem;
+
+import com.arcaneclash.game.PlayerProfile;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Class passive. Hooks are intentionally small so content can be added
+ * without touching the match code.
+ */
+public interface Passive {
+    ResourceLocation id();
+
+    default void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+    }
+
+    /**
+     * Damage multiplier applied to the killing curse after a shield breaks.
+     * Harry's patronus passive can lower this below 1.0.
+     */
+    default double deathCurseDamageMultiplier(PlayerProfile profile) {
+        return 1.0;
+    }
+
+    default String nameKey() {
+        return "passive." + id().getNamespace() + "." + id().getPath();
+    }
+
+    default Component displayName() {
+        return Component.translatable(nameKey()).withStyle(ChatFormatting.LIGHT_PURPLE);
+    }
+
+    default Component description() {
+        return Component.translatable(nameKey() + ".desc");
+    }
+}

@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "arcane_clash",
+	"version": "${version}",
+	"name": "Arcane Clash",
+	"description": "A team based arena battle mod with class selection, magic and cursed techniques.",
+	"authors": [
+		"Fischkeren"
+	],
+	"contact": {},
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.arcaneclash.ArcaneClash"
+		],
+		"client": [
+			"com.arcaneclash.client.ArcaneClashClient"
+		]
+	},
+	"mixins": [
+		"arcane_clash.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,22 @@
+{
+	"required": true,
+	"package": "com.arcaneclash.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [],
+	"client": [
+		"client.MinecraftClientMixin",
+		"client.GuiHudMixin",
+		"client.ScreenThemeMixin",
+		"client.PauseScreenThemeMixin",
+		"client.AbstractContainerScreenAccessor",
+		"client.CreativeInventoryThemeMixin",
+		"client.OptionButtonThemeMixin",
+		"client.OptionSliderThemeMixin",
+		"client.EditBoxThemeMixin",
+		"client.RecipeBookThemeMixin",
+		"client.model.BlockElementRotationUnlockMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
