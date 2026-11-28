@@ -17,18 +17,24 @@ import org.joml.Vector3f;
  * Yuji's ultimate is what grants the charges.
  */
 public final class BlackFlash {
-    public static final float MULTIPLIER = 2.5F;
+    public static final float MULTIPLIER = 1.5F;
     private static final float EXTRA_MULTIPLIER = MULTIPLIER - 1.0F;
 
     private BlackFlash() {
     }
 
-    /** Applies the Black Flash bonus on top of a normal melee hit. */
+    /**
+     * Applies the Black Flash bonus on top of a normal melee hit.
+     *
+     * <p>Uses neutral damage rather than magic: the physical strike already
+     * landed, and a Protego shield must not eat the guaranteed Black Flash
+     * bonus after the charge has been spent.</p>
+     */
     public static void apply(ServerPlayer caster, LivingEntity victim, float normalDamage) {
         float extra = normalDamage * EXTRA_MULTIPLIER;
         if (extra > 0.0F && victim.isAlive()) {
             victim.invulnerableTime = 0;
-            victim.hurt(victim.level().damageSources().indirectMagic(caster, caster), extra);
+            victim.hurt(victim.level().damageSources().generic(), extra);
         }
         spawnEffect(victim);
     }
@@ -39,6 +45,8 @@ public final class BlackFlash {
             return;
         }
         Vec3 center = SpellTargeting.centerOf(victim);
+        SpellVfx.impact(level, center, 1.4, SpellVfx.CRIMSON, 13);
+        SpellVfx.ring(level, center, 1.6, SpellVfx.CRIMSON, 14);
         DustParticleOptions distortion = new DustParticleOptions(
                 new Vector3f(0.55F, 0.02F, 0.03F), 1.6F);
         level.sendParticles(distortion, center.x, center.y, center.z,

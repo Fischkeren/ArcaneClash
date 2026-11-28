@@ -1,5 +1,6 @@
 package com.arcaneclash.client;
 
+import com.arcaneclash.game.MatchMode;
 import com.arcaneclash.net.AdminSettingsPayload;
 
 /**
@@ -21,6 +22,8 @@ public final class AdminSettingsState {
     private static boolean ancientRandom = false;
     private static int ancientUnlockInterval = 1;
     private static boolean allowSkillsBeforeStart = false;
+    private static int matchModeOrdinal = MatchMode.TEAM_DEATHMATCH.ordinal();
+    private static int captureScore = 160;
 
     private AdminSettingsState() {
     }
@@ -39,6 +42,8 @@ public final class AdminSettingsState {
         ancientRandom = payload.ancientRandom();
         ancientUnlockInterval = payload.ancientUnlockInterval();
         allowSkillsBeforeStart = payload.allowSkillsBeforeStart();
+        matchModeOrdinal = payload.matchMode();
+        captureScore = payload.captureScore();
     }
 
     public static boolean allowClassMenuBeforeStart() {
@@ -91,5 +96,17 @@ public final class AdminSettingsState {
 
     public static boolean allowSkillsBeforeStart() {
         return allowSkillsBeforeStart;
+    }
+
+    public static int matchModeOrdinal() {
+        return matchModeOrdinal;
+    }
+
+    public static MatchMode matchMode() {
+        return MatchMode.byOrdinal(matchModeOrdinal);
+    }
+
+    public static int captureScore() {
+        return captureScore;
     }
 }

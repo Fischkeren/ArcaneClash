@@ -1,5 +1,8 @@
 package com.arcaneclash.game;
 
+import com.arcaneclash.ArcaneClash;
+import com.arcaneclash.block.ModBlocks;
+import com.arcaneclash.block.StrongholdAltarBlockEntity;
 import com.arcaneclash.classsystem.ClassRegistry;
 import com.arcaneclash.classsystem.Passive;
 import com.arcaneclash.classsystem.PlayerClass;
@@ -21,6 +24,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -40,6 +45,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -72,7 +78,8 @@ public final class MatchManager {
         NO_PLAYERS,
         ARENA_MISSING,
         NEED_BOTH_TEAMS,
-        TEAMS_FULL
+        TEAMS_FULL,
+        NO_CAPTURE_POINT
     }
 
     /** Data shown by the client-side class/team selection screen. */
@@ -89,6 +96,16 @@ public final class MatchManager {
 
     private record SpellChannel(ResourceLocation spellId, int slot, long startTick, long endTick,
                                 LivingEntity target) {
+    }
+
+    private static final class CapturePoint {
+        final BlockPos pos;
+        Team owner;
+        int progress;
+
+        CapturePoint(BlockPos pos) {
+            this.pos = pos;
+        }
     }
 
     private final Map<UUID, PlayerProfile> participants = new LinkedHashMap<>();
@@ -116,6 +133,12 @@ public final class MatchManager {
     private int targetWins;
     private boolean inOvertime;
     private int overtimeStartRound;
+
+    private MatchMode activeMatchMode = MatchMode.TEAM_DEATHMATCH;
+    private final List<CapturePoint> capturePoints = new ArrayList<>();
+    private int captureTarget = 160;
+    /** Safety cap so a huge arena cannot freeze the server during the scan. */
+    private static final long MAX_CAPTURE_SCAN_BLOCKS = 2_000_000L;
 
     private MatchManager() {
     }
@@ -415,6 +438,8 @@ public final class MatchManager {
         }
 
         PlayerClass previousClass = profile.playerClass();
+        boolean classChanged = previousClass == null
+                || !previousClass.id().equals(classId);
         profile.classId = classId;
         boolean postStart = phase == GamePhase.COUNTDOWN
                 || phase == GamePhase.RUNNING
@@ -425,12 +450,17 @@ public final class MatchManager {
         boolean preMatchCasting = ConfigManager.get().allowSkillsBeforeStart
                 && (lobby ? isPreStartPhase() : phase == GamePhase.WAITING);
         profile.mana = lobby && !preMatchCasting ? 0.0 : playerClass.maxResource();
-        profile.cooldowns.clear();
+        if (classChanged) {
+            profile.cooldowns.clear();
+            profile.blackFlashCharges = 0;
+            profile.masterBlackFlashCooldownUntil = 0L;
+        }
         profile.clearShield();
-        profile.blackFlashCharges = 0;
 
         if (!lobby) {
-            channels.remove(player.getUUID());
+            if (classChanged) {
+                channels.remove(player.getUUID());
+            }
             if (phase == GamePhase.COUNTDOWN) {
                 player.removeAllEffects();
                 applyPassive(player, profile);
@@ -547,6 +577,23 @@ public final class MatchManager {
         }
         arena = loadedArena;
 
+        activeMatchMode = ConfigManager.get().matchMode == null
+                ? MatchMode.TEAM_DEATHMATCH : ConfigManager.get().matchMode;
+        captureTarget = Math.max(20, ConfigManager.get().captureScore);
+        capturePoints.clear();
+        if (activeMatchMode.isCapture()) {
+            ServerLevel captureLevel = arena.level(server);
+            List<BlockPos> altars = findCaptureAltars(captureLevel, arena);
+            if (altars.isEmpty()) {
+                arena = null;
+                return StartResult.NO_CAPTURE_POINT;
+            }
+            // Single point uses the first altar. Multi-point is a shell for
+            // now and also uses the first point until its rules are defined.
+            capturePoints.add(new CapturePoint(altars.get(0)));
+            resetCapturePoints(captureLevel);
+        }
+
         autoAssignTeams(false);
 
         if (participants.values().stream().anyMatch(profile -> profile.team == null)) {
@@ -585,6 +632,10 @@ public final class MatchManager {
         phaseTicks = ConfigManager.get().countdownSeconds * 20;
         broadcast(Component.translatable("game.arcane_clash.countdown",
                 ConfigManager.get().countdownSeconds));
+        if (activeMatchMode == MatchMode.CAPTURE_MULTI) {
+            broadcast(Component.translatable("game.arcane_clash.capture_multi_shell")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
         refreshAllHud();
         return StartResult.OK;
     }
@@ -602,6 +653,9 @@ public final class MatchManager {
             profile.savedInventory = copyInventory(player);
             player.getInventory().clearContent();
         }
+        // A fresh match starts with all cooldowns cleared; between rounds the
+        // map is intentionally left untouched so dying does not refund them.
+        profile.cooldowns.clear();
         resetForRound(player, profile);
         giveWand(player, profile);
         // No default spells at match start: the player picks four in the
@@ -611,7 +665,8 @@ public final class MatchManager {
 
     private void resetForRound(ServerPlayer player, PlayerProfile profile) {
         profile.alive = true;
-        profile.cooldowns.clear();
+        // Cooldowns deliberately persist across rounds/deaths. Only a fresh
+        // match or an actual class change clears them.
         profile.mana = profile.maxResource();
         profile.clearShield();
         profile.blackFlashCharges = 0;
@@ -669,7 +724,7 @@ public final class MatchManager {
     private void endRound() {
         phase = GamePhase.ROUND_END;
         phaseTicks = ConfigManager.get().roundEndSeconds * 20;
-        channels.clear();
+        clearChannels();
         refreshAllHud();
     }
 
@@ -690,6 +745,13 @@ public final class MatchManager {
             }
         }
 
+        if (arena != null) {
+            ServerLevel captureLevel = arena.level(server);
+            if (captureLevel != null) {
+                resetCapturePoints(captureLevel);
+            }
+        }
+
         updateUnlocksForRound(roundNumber);
         broadcastSpellUnlocks();
 
@@ -706,7 +768,7 @@ public final class MatchManager {
         winner = winnerTeam;
         phase = GamePhase.ENDING;
         phaseTicks = ConfigManager.get().postGameSeconds * 20;
-        channels.clear();
+        clearChannels();
 
         if (winnerTeam == null) {
             broadcast(Component.translatable("game.arcane_clash.match_draw",
@@ -740,13 +802,22 @@ public final class MatchManager {
         inOvertime = false;
         overtimeStartRound = 0;
 
+        if (arena != null && server != null) {
+            ServerLevel captureLevel = arena.level(server);
+            if (captureLevel != null) {
+                resetCapturePoints(captureLevel);
+            }
+        }
+        capturePoints.clear();
+        activeMatchMode = MatchMode.TEAM_DEATHMATCH;
+
         participants.clear();
         arena = null;
         winner = null;
         roundWins.clear();
         roundNumber = 0;
         lastRoundWinner = null;
-        channels.clear();
+        clearChannels();
         phase = GamePhase.CLOSED;
         phaseTicks = 0;
         broadcast(Component.translatable("game.arcane_clash.reset").withStyle(ChatFormatting.GRAY));
@@ -799,6 +870,9 @@ public final class MatchManager {
             case RUNNING -> {
                 regenerateMana();
                 tickChannels();
+                if (activeMatchMode.isCapture()) {
+                    tickCapture(server);
+                }
                 if (++hudTicks >= 10) {
                     hudTicks = 0;
                     refreshAllHud();
@@ -1083,10 +1157,10 @@ public final class MatchManager {
         }
 
         profile.setLoadout(cleaned);
-        profile.cooldowns.clear();
-        if (!lobby) {
-            channels.remove(player.getUUID());
-        }
+        // Cooldowns survive loadout edits: swapping spells back in must not
+        // refund their remaining cooldown. An ultimate channel in progress is
+        // intentionally left running; editing the four regular slots must not
+        // cancel it (which would dodge its cooldown).
         player.displayClientMessage(Component.translatable("game.arcane_clash.loadout_saved")
                 .withStyle(ChatFormatting.GREEN), false);
         refreshHud(player);
@@ -1239,7 +1313,11 @@ public final class MatchManager {
                     spell.onChannelEnd(player, profile, target);
                     spell.cast(player, profile);
                     SpellEffects.castBurst(player, profile, spell.isUltimate());
-                    profile.cooldowns.putIfAbsent(spell.id(), now + spell.cooldownTicks());
+                    // Always refresh the cooldown when the channel completes.
+                    // (Avada already started its cooldown at channel start.)
+                    if (!spell.cooldownStartsOnChannel()) {
+                        profile.cooldowns.put(spell.id(), now + spell.cooldownTicks());
+                    }
                     if (spell.immobilizesCaster()) {
                         player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
                     }
@@ -1253,6 +1331,13 @@ public final class MatchManager {
                 int total = (int) (channel.endTick() - channel.startTick());
                 if (!spell.onChannelTick(player, profile, target, elapsed, total)) {
                     iterator.remove();
+                    // A channel that aborts (target died / left range / the
+                    // opening raycast missed) still consumes its cooldown.
+                    // Otherwise players could fire channeled spells at thin
+                    // air to keep the cooldown reset.
+                    if (!spell.cooldownStartsOnChannel()) {
+                        profile.cooldowns.put(spell.id(), now + spell.cooldownTicks());
+                    }
                     if (spell.immobilizesCaster()) {
                         player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
                     }
@@ -1310,6 +1395,24 @@ public final class MatchManager {
         } else {
             player.hurt(player.level().damageSources().magic(), 1000.0F);
         }
+    }
+
+    /**
+     * Clears every channel while restoring caster-side state (the Reparo
+     * immobilise effect). Used when a round/match ends; a plain map clear
+     * would leave the caster rooted during the result screen.
+     */
+    private void clearChannels() {
+        if (server != null) {
+            for (Map.Entry<UUID, SpellChannel> entry : channels.entrySet()) {
+                ServerPlayer caster = server.getPlayerList().getPlayer(entry.getKey());
+                Spell spell = SpellRegistry.get(entry.getValue().spellId());
+                if (caster != null && spell != null && spell.immobilizesCaster()) {
+                    caster.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                }
+            }
+        }
+        channels.clear();
     }
 
     public void interruptChannel(ServerPlayer player, Component reason) {
@@ -1533,8 +1636,18 @@ public final class MatchManager {
         if (red > 0 && blue > 0) {
             return;
         }
+        completeRound(red > 0 ? Team.RED : blue > 0 ? Team.BLUE : null, false);
+    }
 
-        Team roundWinner = red > 0 ? Team.RED : blue > 0 ? Team.BLUE : null;
+    /**
+     * Awards the current round to {@code roundWinner} (null = draw), updates
+     * the series score and advances the match/round state. Capture point
+     * completion calls this even while players are still alive.
+     */
+    private void completeRound(Team roundWinner, boolean byCapture) {
+        if (phase != GamePhase.RUNNING) {
+            return;
+        }
         lastRoundWinner = roundWinner;
         if (roundWinner != null) {
             roundWins.merge(roundWinner, 1, Integer::sum);
@@ -1542,6 +1655,11 @@ public final class MatchManager {
 
         int redWins = roundWins(Team.RED);
         int blueWins = roundWins(Team.BLUE);
+        if (byCapture && roundWinner != null) {
+            broadcast(Component.translatable("game.arcane_clash.point_captured",
+                            roundWinner.displayName())
+                    .withStyle(ChatFormatting.GOLD));
+        }
         if (roundWinner == null) {
             broadcast(Component.translatable("game.arcane_clash.round_draw",
                             Integer.toString(roundNumber),
@@ -1685,6 +1803,218 @@ public final class MatchManager {
                         Component.translatable(schoolKey),
                         spell == null ? Component.literal(picked.toString()) : spell.displayName())
                 .withStyle(ChatFormatting.GOLD));
+    }
+
+    // ------------------------------------------------------------------
+    // Capture points
+    // ------------------------------------------------------------------
+
+    private static List<BlockPos> findCaptureAltars(ServerLevel level, Arena arena) {
+        BlockPos min = BlockPos.containing(arena.min());
+        BlockPos max = BlockPos.containing(arena.max());
+        long volume = (long) (max.getX() - min.getX() + 1)
+                * (max.getY() - min.getY() + 1)
+                * (max.getZ() - min.getZ() + 1);
+        if (volume > MAX_CAPTURE_SCAN_BLOCKS) {
+            ArcaneClash.LOGGER.warn(
+                    "Arena volume {} exceeds the capture-point scan limit ({}); "
+                            + "shrink the arena or use a smaller capture arena.",
+                    volume, MAX_CAPTURE_SCAN_BLOCKS);
+            return List.of();
+        }
+        return BlockPos.betweenClosedStream(min, max)
+                .filter(pos -> level.getBlockState(pos).is(ModBlocks.STRONGHOLD_ALTAR))
+                .map(BlockPos::immutable)
+                .toList();
+    }
+
+    private void resetCapturePoints(ServerLevel level) {
+        for (CapturePoint point : capturePoints) {
+            point.owner = null;
+            point.progress = 0;
+            if (level.getBlockEntity(point.pos) instanceof StrongholdAltarBlockEntity altar) {
+                altar.setAnimationPhase(0);
+            }
+        }
+    }
+
+    private void tickCapture(MinecraftServer server) {
+        if (!activeMatchMode.isCapture() || capturePoints.isEmpty()
+                || arena == null || server == null) {
+            return;
+        }
+        ServerLevel level = arena.level(server);
+        if (level == null) {
+            return;
+        }
+        boolean draw = level.getGameTime() % 5 == 0;
+
+        for (CapturePoint point : capturePoints) {
+            if (!(level.getBlockEntity(point.pos) instanceof StrongholdAltarBlockEntity altar)) {
+                continue;
+            }
+            int radius = altar.getRadius();
+            boolean circular = altar.isCircular();
+            int[] counts = countCapturePlayers(level, point.pos, radius, circular);
+            int red = counts[0];
+            int blue = counts[1];
+            Team dominant = red > blue ? Team.RED : blue > red ? Team.BLUE : null;
+
+            if (dominant != null) {
+                if (point.owner == null) {
+                    point.owner = dominant;
+                }
+                if (point.owner == dominant) {
+                    point.progress = Math.min(captureTarget, point.progress + 1);
+                } else {
+                    point.progress = Math.max(0, point.progress - 1);
+                    if (point.progress == 0) {
+                        point.owner = dominant;
+                    }
+                }
+            }
+
+            if (dominant != null && point.progress >= captureTarget) {
+                altar.setAnimationPhase(3);
+                if (draw) {
+                    drawCaptureRange(level, point.pos, altar, red, blue, dominant);
+                }
+                completeRound(dominant, true);
+                return;
+            }
+
+            boolean any = red + blue > 0;
+            int phase = 0;
+            if (any) {
+                int percent = captureTarget <= 0
+                        ? 100 : point.progress * 100 / captureTarget;
+                phase = percent <= 80 ? 1 : 2;
+            }
+            altar.setAnimationPhase(phase);
+            if (draw) {
+                drawCaptureRange(level, point.pos, altar, red, blue, dominant);
+            }
+        }
+    }
+
+    private int[] countCapturePlayers(ServerLevel level, BlockPos pos,
+                                      int radius, boolean circular) {
+        int red = 0;
+        int blue = 0;
+        double centerX = pos.getX() + 0.5;
+        double centerY = pos.getY() + 0.5;
+        double centerZ = pos.getZ() + 0.5;
+        double radiusSq = (double) radius * radius;
+        double verticalLimit = Math.max(4.0, radius + 2.0);
+
+        for (PlayerProfile profile : participants.values()) {
+            if (!profile.alive || profile.team == null) {
+                continue;
+            }
+            ServerPlayer player = online(profile);
+            if (player == null || player.level() != level) {
+                continue;
+            }
+            if (Math.abs(player.getY() - centerY) > verticalLimit) {
+                continue;
+            }
+            double dx = player.getX() - centerX;
+            double dz = player.getZ() - centerZ;
+            boolean inside = circular
+                    ? dx * dx + dz * dz <= radiusSq
+                    : Math.abs(dx) <= radius && Math.abs(dz) <= radius;
+            if (!inside) {
+                continue;
+            }
+            if (profile.team == Team.RED) {
+                red++;
+            } else {
+                blue++;
+            }
+        }
+        return new int[]{red, blue};
+    }
+
+    private static void drawCaptureRange(ServerLevel level, BlockPos pos,
+                                         StrongholdAltarBlockEntity altar,
+                                         int red, int blue, Team dominant) {
+        int radius = altar.getRadius();
+        boolean circular = altar.isCircular();
+        double centerX = pos.getX() + 0.5;
+        double centerZ = pos.getZ() + 0.5;
+        double y = pos.getY() + 0.2;
+
+        DustParticleOptions redDust = new DustParticleOptions(
+                new Vector3f(0.9F, 0.08F, 0.08F), 1.1F);
+        DustParticleOptions blueDust = new DustParticleOptions(
+                new Vector3f(0.12F, 0.35F, 1.0F), 1.1F);
+        DustParticleOptions neutralDust = new DustParticleOptions(
+                new Vector3f(0.85F, 0.7F, 0.35F), 1.1F);
+        int index = 0;
+
+        if (circular) {
+            int points = Math.min(96, Math.max(32, radius * 4));
+            for (int i = 0; i < points; i++) {
+                double angle = Math.PI * 2.0 * i / points;
+                DustParticleOptions dust = chooseDust(red, blue, dominant, index++,
+                        redDust, blueDust, neutralDust);
+                level.sendParticles(dust,
+                        centerX + Math.cos(angle) * radius, y,
+                        centerZ + Math.sin(angle) * radius,
+                        1, 0, 0, 0, 0);
+            }
+            for (int i = 0; i < 4; i++) {
+                double angle = Math.PI * 0.5 * i;
+                double x = centerX + Math.cos(angle) * radius;
+                double z = centerZ + Math.sin(angle) * radius;
+                DustParticleOptions dust = chooseDust(red, blue, dominant, index++,
+                        redDust, blueDust, neutralDust);
+                for (int h = 0; h < 4; h++) {
+                    level.sendParticles(dust, x, y + h * 0.6, z, 1, 0, 0, 0, 0);
+                }
+            }
+        } else {
+            int step = Math.max(1, radius / 24);
+            for (int i = -radius; i <= radius; i += step) {
+                DustParticleOptions dust = chooseDust(red, blue, dominant, index++,
+                        redDust, blueDust, neutralDust);
+                level.sendParticles(dust, centerX + i, y, centerZ - radius, 1, 0, 0, 0, 0);
+                level.sendParticles(dust, centerX + i, y, centerZ + radius, 1, 0, 0, 0, 0);
+                level.sendParticles(dust, centerX - radius, y, centerZ + i, 1, 0, 0, 0, 0);
+                level.sendParticles(dust, centerX + radius, y, centerZ + i, 1, 0, 0, 0, 0);
+            }
+            double[][] corners = {
+                    {-radius, -radius}, {radius, -radius},
+                    {-radius, radius}, {radius, radius}
+            };
+            for (double[] corner : corners) {
+                DustParticleOptions dust = chooseDust(red, blue, dominant, index++,
+                        redDust, blueDust, neutralDust);
+                for (int h = 0; h < 4; h++) {
+                    level.sendParticles(dust, centerX + corner[0], y + h * 0.6,
+                            centerZ + corner[1], 1, 0, 0, 0, 0);
+                }
+            }
+        }
+    }
+
+    private static DustParticleOptions chooseDust(int red, int blue, Team dominant, int index,
+                                                  DustParticleOptions redDust,
+                                                  DustParticleOptions blueDust,
+                                                  DustParticleOptions neutralDust) {
+        if (red > 0 && blue > 0) {
+            if (red == blue) {
+                return (index & 1) == 0 ? redDust : blueDust;
+            }
+            return dominant == Team.RED ? redDust : blueDust;
+        }
+        if (red > 0) {
+            return redDust;
+        }
+        if (blue > 0) {
+            return blueDust;
+        }
+        return neutralDust;
     }
 
     private void broadcastSpellUnlocks() {

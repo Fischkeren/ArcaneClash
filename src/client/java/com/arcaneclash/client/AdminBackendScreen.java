@@ -2,6 +2,7 @@ package com.arcaneclash.client;
 
 import com.arcaneclash.config.MatchRules;
 import com.arcaneclash.game.GamePhase;
+import com.arcaneclash.game.MatchMode;
 import com.arcaneclash.net.AdminSettingsPayload;
 import com.arcaneclash.net.CombatSyncPayload;
 import com.arcaneclash.net.RequestAdminSettingsPayload;
@@ -46,9 +47,13 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
     private boolean ancientRandom;
     private int ancientUnlockInterval;
     private boolean allowSkillsBeforeStart;
+    private int matchModeOrdinal;
+    private int captureScore;
     private int page;
     private boolean requested;
     private GamePhase lastPhase;
+    /** Row pitch; compressed on short GUI heights so buttons stay reachable. */
+    private int rowGap = 28;
 
     public AdminBackendScreen(Screen parent) {
         super(Component.translatable("menu.arcane_clash.admin.title"));
@@ -70,6 +75,8 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
         ancientRandom = AdminSettingsState.ancientRandom();
         ancientUnlockInterval = AdminSettingsState.ancientUnlockInterval();
         allowSkillsBeforeStart = AdminSettingsState.allowSkillsBeforeStart();
+        matchModeOrdinal = AdminSettingsState.matchModeOrdinal();
+        captureScore = AdminSettingsState.captureScore();
     }
 
     @Override
@@ -91,7 +98,8 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
         int centerX = width / 2;
         addTabs(centerX);
 
-        int y = 68;
+        rowGap = height < 300 ? 22 : 28;
+        int y = height < 300 ? 58 : 68;
         switch (page) {
             case PAGE_MATCH -> {
                 y = addNumberRow(centerX, y, "menu.arcane_clash.admin.team_size",
@@ -101,12 +109,17 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
                         });
                 y = addOptionsRow(centerX, y, "menu.arcane_clash.admin.total_rounds",
                         totalRounds, MatchRules.TOTAL_ROUND_OPTIONS, this::changeTotalRounds);
-                addBooleanRow(centerX, y, "menu.arcane_clash.admin.overtime",
+                y = addBooleanRow(centerX, y, "menu.arcane_clash.admin.overtime",
                         overtime, value -> {
                             overtime = value;
                             apply();
                         });
-                y += 28;
+                y = addMatchModeRow(centerX, y);
+                y = addNumberRow(centerX, y, "menu.arcane_clash.admin.capture_score",
+                        captureScore, 20, 1000, 10, value -> {
+                            captureScore = value;
+                            apply();
+                        });
                 addStartButton(centerX, y);
             }
             case PAGE_UNLOCK -> {
@@ -210,12 +223,41 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
     /** Adds a numeric row and returns the next y position. */
     private int addNumberRow(int centerX, int y, String labelKey, int value,
                              int min, int max, IntConsumer setter) {
+        return addNumberRow(centerX, y, labelKey, value, min, max, 1, setter);
+    }
+
+    private int addNumberRow(int centerX, int y, String labelKey, int value,
+                             int min, int max, int step, IntConsumer setter) {
         rows.add(new RowView(y,
                 Component.translatable(labelKey),
                 Component.literal(Integer.toString(value))));
-        addArrow(centerX + 96, y, "<", () -> setter.accept(Math.max(min, value - 1)));
-        addArrow(centerX + 124, y, ">", () -> setter.accept(Math.min(max, value + 1)));
-        return y + 28;
+        addArrow(centerX + 96, y, "<",
+                () -> setter.accept(Math.max(min, value - step)));
+        addArrow(centerX + 124, y, ">",
+                () -> setter.accept(Math.min(max, value + step)));
+        return y + rowGap;
+    }
+
+    /** Adds the match mode selector row. */
+    private int addMatchModeRow(int centerX, int y) {
+        MatchMode mode = MatchMode.byOrdinal(matchModeOrdinal);
+        rows.add(new RowView(y,
+                Component.translatable("menu.arcane_clash.admin.match_mode"),
+                mode.displayName()));
+        addArrow(centerX + 96, y, "<", () -> {
+            matchModeOrdinal = cycleMode(-1);
+            apply();
+        });
+        addArrow(centerX + 124, y, ">", () -> {
+            matchModeOrdinal = cycleMode(1);
+            apply();
+        });
+        return y + rowGap;
+    }
+
+    private int cycleMode(int delta) {
+        int count = MatchMode.values().length;
+        return (matchModeOrdinal + delta + count) % count;
     }
 
     /** Adds a row that steps through an explicit list of options. */
@@ -226,7 +268,7 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
                 Component.literal(Integer.toString(value))));
         addArrow(centerX + 96, y, "<", () -> setter.accept(stepOption(value, options, -1)));
         addArrow(centerX + 124, y, ">", () -> setter.accept(stepOption(value, options, 1)));
-        return y + 28;
+        return y + rowGap;
     }
 
     private static int stepOption(int value, int[] options, int delta) {
@@ -250,7 +292,7 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
                         + (value ? "on" : "off"))));
         addArrow(centerX + 96, y, "<", () -> setter.accept(!value));
         addArrow(centerX + 124, y, ">", () -> setter.accept(!value));
-        return y + 28;
+        return y + rowGap;
     }
 
     /** Adds an unlock-mode row (all at once / one random spell per interval). */
@@ -262,7 +304,7 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
                         + (random ? "random" : "all"))));
         addArrow(centerX + 96, y, "<", () -> setter.accept(!random));
         addArrow(centerX + 124, y, ">", () -> setter.accept(!random));
-        return y + 28;
+        return y + rowGap;
     }
 
     private void addStartButton(int centerX, int y) {
@@ -285,7 +327,7 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
         start.active = canStart;
         addRenderableWidget(start);
 
-        if (!canOpen && !canStart) {
+        if (!canOpen && !canStart && height >= 300) {
             rows.add(new RowView(y + 24,
                     Component.translatable("menu.arcane_clash.admin.start_hint"),
                     Component.empty()));
@@ -340,7 +382,7 @@ public final class AdminBackendScreen extends ArcaneMenuScreen {
                     teamSize, totalRounds, overtime,
                     blackUnlockRound, blackRandom, blackUnlockInterval,
                     ancientUnlockRound, ancientRandom, ancientUnlockInterval,
-                    allowSkillsBeforeStart));
+                    allowSkillsBeforeStart, matchModeOrdinal, captureScore));
         }
         rebuild();
     }

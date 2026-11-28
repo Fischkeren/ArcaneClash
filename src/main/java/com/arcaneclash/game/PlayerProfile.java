@@ -39,6 +39,8 @@ public final class PlayerProfile {
     public boolean alive = true;
     /** Remaining guaranteed Black Flash melee hits (Yuji's ultimate). */
     public int blackFlashCharges;
+    /** Game tick until which Yuji cannot trigger Master of Black Flash again. */
+    public long masterBlackFlashCooldownUntil;
     public final List<ResourceLocation> loadout = new ArrayList<>();
     public final Map<ResourceLocation, Long> cooldowns = new HashMap<>();
     public ItemStack[] savedInventory;

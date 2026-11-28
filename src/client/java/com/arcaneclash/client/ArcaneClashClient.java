@@ -1,22 +1,31 @@
 package com.arcaneclash.client;
 
+import com.arcaneclash.ArcaneClash;
+import com.arcaneclash.block.ModBlocks;
+import com.arcaneclash.block.StrongholdAltarBlockEntity;
+import com.arcaneclash.client.vfx.SpellVfxRenderer;
 import com.arcaneclash.entity.PlayerDummyEntity;
+import com.arcaneclash.entity.vfx.SpellVfxEntity;
 import com.arcaneclash.net.AdminSettingsPayload;
 import com.arcaneclash.net.CastSpellPayload;
 import com.arcaneclash.net.CombatSyncPayload;
 import com.arcaneclash.net.MenuStatePayload;
 import com.arcaneclash.net.OpenAdminPayload;
+import com.arcaneclash.net.OpenCapturePointPayload;
 import com.arcaneclash.net.RequestMenuPayload;
 import com.arcaneclash.net.SpellUnlockPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
+import software.bernie.geckolib.model.DefaultedBlockGeoModel;
+import software.bernie.geckolib.renderer.GeoBlockRenderer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -71,6 +80,15 @@ public final class ArcaneClashClient implements ClientModInitializer {
             CombatHud.render(graphics);
         });
         EntityRendererRegistry.register(PlayerDummyEntity.TYPE, PlayerDummyRenderer::new);
+        EntityRendererRegistry.register(SpellVfxEntity.TYPE, SpellVfxRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.STRONGHOLD_ALTAR_ENTITY, context ->
+                new GeoBlockRenderer<StrongholdAltarBlockEntity>(
+                        new DefaultedBlockGeoModel<>(
+                                ArcaneClash.id("cursed_stronghold_altar"))));
+
+        ClientPlayNetworking.registerGlobalReceiver(OpenCapturePointPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> context.client().setScreen(
+                        new CapturePointScreen(payload.pos(), payload.radius(), payload.circular()))));
 
         ClientPlayNetworking.registerGlobalReceiver(CombatSyncPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> CombatHud.update(payload)));

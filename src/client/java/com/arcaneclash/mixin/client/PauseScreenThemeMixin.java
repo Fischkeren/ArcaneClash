@@ -1,5 +1,6 @@
 package com.arcaneclash.mixin.client;
 
+import com.arcaneclash.client.ClientUiStyle;
 import com.arcaneclash.client.MenuTheme;
 import com.arcaneclash.client.ThemedHotbar;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,6 +21,9 @@ public abstract class PauseScreenThemeMixin {
     private void arcaneClash$themePauseBackground(GuiGraphics graphics,
                                                   int mouseX, int mouseY,
                                                   float partialTick, CallbackInfo ci) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            return;
+        }
         Screen screen = (Screen) (Object) this;
         MenuTheme.drawBackdrop(graphics, screen.width, screen.height, 1.0F);
         // Drawn before the pause buttons: at small GUI sizes the bottom row

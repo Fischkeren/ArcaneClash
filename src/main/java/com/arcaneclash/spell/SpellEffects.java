@@ -24,9 +24,18 @@ public final class SpellEffects {
     public static void castBurst(ServerPlayer caster, PlayerProfile profile, boolean ultimate) {
         ServerLevel level = caster.serverLevel();
         PlayerClass playerClass = profile == null ? null : profile.playerClass();
+        Vector3f tint = colorFor(playerClass);
         DustParticleOptions dust = new DustParticleOptions(
-                colorFor(playerClass), ultimate ? 1.35F : 0.9F);
+                tint, ultimate ? 1.35F : 0.9F);
         ParticleOptions accent = accentFor(playerClass);
+
+        // Unified model cast seal: every spell gets a real 3D ring at the
+        // caster's feet, sized up for ultimates.
+        int tintInt = 0xFF000000
+                | ((int) (tint.x * 255.0F) << 16)
+                | ((int) (tint.y * 255.0F) << 8)
+                | (int) (tint.z * 255.0F);
+        SpellVfx.selfRing(caster, ultimate ? 2.6 : 1.5, tintInt, ultimate ? 26 : 16);
 
         Vec3 base = caster.position();
         int ring = ultimate ? 36 : 20;

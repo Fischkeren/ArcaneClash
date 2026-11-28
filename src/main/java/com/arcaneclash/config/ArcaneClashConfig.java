@@ -1,5 +1,7 @@
 package com.arcaneclash.config;
 
+import com.arcaneclash.game.MatchMode;
+
 /**
  * Persisted configuration. Stored as JSON in the Fabric config directory so
  * server owners can edit arena bounds, spawns and match rules without code.
@@ -20,6 +22,11 @@ public final class ArcaneClashConfig {
     public int countdownSeconds = 10;
     public int roundEndSeconds = 5;
     public int postGameSeconds = 10;
+    /** Playable mode: team deathmatch, single capture point or multi shell. */
+    public MatchMode matchMode = MatchMode.TEAM_DEATHMATCH;
+    /** Capture progress needed to complete a point (capture modes only). */
+    public int captureScore = 160;
+
     /**
      * Regulation round count. One of {@link MatchRules#TOTAL_ROUND_OPTIONS};
      * the first team to {@code totalRounds / 2 + 1} round wins takes the match.

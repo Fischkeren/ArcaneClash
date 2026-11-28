@@ -1,5 +1,6 @@
 package com.arcaneclash.mixin.client;
 
+import com.arcaneclash.client.ClientUiStyle;
 import com.arcaneclash.client.MenuTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,7 +23,8 @@ public abstract class ScreenThemeMixin {
                                                     int mouseX, int mouseY,
                                                     float partialTick, CallbackInfo ci) {
         Object self = this;
-        if (self instanceof OptionsScreen || self instanceof OptionsSubScreen) {
+        if ((self instanceof OptionsScreen || self instanceof OptionsSubScreen)
+                && !ClientUiStyle.useVanillaScreens()) {
             Screen screen = (Screen) self;
             MenuTheme.drawBackdrop(graphics, screen.width, screen.height, 1.0F);
             ci.cancel();

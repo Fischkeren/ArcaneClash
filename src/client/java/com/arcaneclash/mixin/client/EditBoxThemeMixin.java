@@ -1,6 +1,7 @@
 package com.arcaneclash.mixin.client;
 
 import com.arcaneclash.client.ArcaneInventoryScreen;
+import com.arcaneclash.client.ClientUiStyle;
 import com.arcaneclash.client.MenuTheme;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -27,6 +28,10 @@ public abstract class EditBoxThemeMixin {
     private void arcaneClash$themeEditBox(GuiGraphics graphics, ResourceLocation sprite,
                                           int x, int y, int width, int height,
                                           Operation<Void> original) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            original.call(graphics, sprite, x, y, width, height);
+            return;
+        }
         if (Minecraft.getInstance().screen instanceof CreativeModeInventoryScreen
                 || Minecraft.getInstance().screen instanceof ArcaneInventoryScreen
                 || Minecraft.getInstance().screen instanceof OptionsScreen

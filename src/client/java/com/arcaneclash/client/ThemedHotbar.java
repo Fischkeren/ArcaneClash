@@ -30,7 +30,8 @@ public final class ThemedHotbar {
         return client.player != null
                 && !client.options.hideGui
                 && client.screen == null
-                && !client.player.isSpectator();
+                && !client.player.isSpectator()
+                && !ClientUiStyle.useVanillaScreens();
     }
 
     public static void render(GuiGraphics graphics) {
@@ -47,7 +48,8 @@ public final class ThemedHotbar {
     public static void renderOverlay(GuiGraphics graphics) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.options.hideGui
-                || client.player.isSpectator()) {
+                || client.player.isSpectator()
+                || ClientUiStyle.useVanillaScreens()) {
             return;
         }
         renderInternal(graphics);

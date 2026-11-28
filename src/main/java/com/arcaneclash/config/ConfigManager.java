@@ -55,6 +55,10 @@ public final class ConfigManager {
         if (config.arenaDimension == null || config.arenaDimension.isBlank()) {
             config.arenaDimension = "minecraft:overworld";
         }
+        if (config.matchMode == null) {
+            config.matchMode = com.arcaneclash.game.MatchMode.TEAM_DEATHMATCH;
+        }
+        config.captureScore = clamp(config.captureScore, 20, 1000);
         config.teamSize = clamp(config.teamSize, 1, 50);
         config.countdownSeconds = clamp(config.countdownSeconds, 1, 60);
         config.roundEndSeconds = clamp(config.roundEndSeconds, 1, 30);

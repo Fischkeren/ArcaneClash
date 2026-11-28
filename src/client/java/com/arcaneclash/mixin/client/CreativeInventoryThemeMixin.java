@@ -1,5 +1,6 @@
 package com.arcaneclash.mixin.client;
 
+import com.arcaneclash.client.ClientUiStyle;
 import com.arcaneclash.client.MenuTheme;
 import com.arcaneclash.client.ThemedHotbar;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -44,6 +45,10 @@ public abstract class CreativeInventoryThemeMixin {
                                                      int x, int y, int u, int v,
                                                      int width, int height,
                                                      Operation<Void> original) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            original.call(graphics, texture, x, y, u, v, width, height);
+            return;
+        }
         MenuTheme.drawPanel(graphics, x, y, width, height, true);
         AbstractContainerMenu menu = ((AbstractContainerScreenAccessor) (Object) this)
                 .arcaneClash$getMenu();
@@ -65,6 +70,9 @@ public abstract class CreativeInventoryThemeMixin {
     @Inject(method = "renderLabels", at = @At("HEAD"), cancellable = true)
     private void arcaneClash$themeCreativeLabels(GuiGraphics graphics,
                                                  int mouseX, int mouseY, CallbackInfo ci) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            return;
+        }
         if (selectedTab != null && selectedTab.showTitle()) {
             graphics.drawString(Minecraft.getInstance().font,
                     selectedTab.getDisplayName(), 8, 6, MenuTheme.TEXT, false);
@@ -75,6 +83,9 @@ public abstract class CreativeInventoryThemeMixin {
     @Inject(method = "renderTabButton", at = @At("HEAD"), cancellable = true)
     private void arcaneClash$themeCreativeTab(GuiGraphics graphics,
                                               CreativeModeTab tab, CallbackInfo ci) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            return;
+        }
         // Fabric pages: only draw the tabs that belong to the current page,
         // otherwise custom tabs and vanilla tabs overlap.
         FabricCreativeInventoryScreen fabric =
@@ -107,6 +118,9 @@ public abstract class CreativeInventoryThemeMixin {
     private void arcaneClash$renderCreativeHotbar(GuiGraphics graphics,
                                                   int mouseX, int mouseY,
                                                   float partialTick, CallbackInfo ci) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            return;
+        }
         ThemedHotbar.renderOverlay(graphics);
     }
 }

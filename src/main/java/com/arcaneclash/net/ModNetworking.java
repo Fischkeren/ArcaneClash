@@ -1,10 +1,12 @@
 package com.arcaneclash.net;
 
+import com.arcaneclash.block.StrongholdAltarBlockEntity;
 import com.arcaneclash.classsystem.PlayerClass;
 import com.arcaneclash.config.ConfigManager;
 import com.arcaneclash.config.MatchRules;
 import com.arcaneclash.game.GamePhase;
 import com.arcaneclash.game.MatchManager;
+import com.arcaneclash.game.MatchMode;
 import com.arcaneclash.game.PlayerProfile;
 import com.arcaneclash.game.Team;
 import com.arcaneclash.spell.Spell;
@@ -36,6 +38,8 @@ public final class ModNetworking {
         PayloadTypeRegistry.playC2S().register(SelectLoadoutPayload.TYPE, SelectLoadoutPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestAdminSettingsPayload.TYPE, RequestAdminSettingsPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(UpdateAdminSettingsPayload.TYPE, UpdateAdminSettingsPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(UpdateCapturePointPayload.TYPE, UpdateCapturePointPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenCapturePointPayload.TYPE, OpenCapturePointPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(MenuStatePayload.TYPE, MenuStatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(CombatSyncPayload.TYPE, CombatSyncPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(AdminSettingsPayload.TYPE, AdminSettingsPayload.CODEC);
@@ -97,6 +101,19 @@ public final class ModNetworking {
         ServerPlayNetworking.registerGlobalReceiver(RequestAdminSettingsPayload.TYPE, (payload, context) ->
                 context.server().execute(() -> sendAdminSettings(context.player())));
 
+        ServerPlayNetworking.registerGlobalReceiver(UpdateCapturePointPayload.TYPE, (payload, context) ->
+                context.server().execute(() -> {
+                    ServerPlayer player = context.player();
+                    if (!player.hasPermissions(2)) {
+                        return;
+                    }
+                    if (player.level().getBlockEntity(payload.pos())
+                            instanceof StrongholdAltarBlockEntity altar) {
+                        altar.setRadius(payload.radius());
+                        altar.setCircular(payload.circular());
+                    }
+                }));
+
         ServerPlayNetworking.registerGlobalReceiver(UpdateAdminSettingsPayload.TYPE, (payload, context) ->
                 context.server().execute(() -> {
                     ServerPlayer player = context.player();
@@ -121,6 +138,8 @@ public final class ModNetworking {
                     ConfigManager.get().ancientUnlockInterval = payload.ancientUnlockInterval();
                     boolean skillsBefore = ConfigManager.get().allowSkillsBeforeStart;
                     ConfigManager.get().allowSkillsBeforeStart = payload.allowSkillsBeforeStart();
+                    ConfigManager.get().matchMode = MatchMode.byOrdinal(payload.matchMode());
+                    ConfigManager.get().captureScore = payload.captureScore();
                     ConfigManager.save();
                     if (!skillsBefore && payload.allowSkillsBeforeStart()) {
                         MatchManager.INSTANCE.refillPreMatchMana();
@@ -138,6 +157,12 @@ public final class ModNetworking {
                 }));
     }
 
+    public static void openCapturePointScreen(ServerPlayer player,
+                                              StrongholdAltarBlockEntity altar) {
+        ServerPlayNetworking.send(player, new OpenCapturePointPayload(
+                altar.getBlockPos(), altar.getRadius(), altar.isCircular()));
+    }
+
     public static void sendAdminSettings(ServerPlayer player) {
         ServerPlayNetworking.send(player, new AdminSettingsPayload(
                 ConfigManager.get().allowClassMenuBeforeStart,
@@ -152,7 +177,9 @@ public final class ModNetworking {
                 ConfigManager.get().ancientUnlockRound,
                 ConfigManager.get().ancientRandom,
                 ConfigManager.get().ancientUnlockInterval,
-                ConfigManager.get().allowSkillsBeforeStart
+                ConfigManager.get().allowSkillsBeforeStart,
+                ConfigManager.get().matchMode.ordinal(),
+                ConfigManager.get().captureScore
         ));
     }
 
@@ -165,6 +192,14 @@ public final class ModNetworking {
     public static void sendCombatSync(ServerPlayer player) {
         PlayerProfile profile = MatchManager.INSTANCE.hudProfile(player);
         if (profile == null) {
+            // Push an inactive snapshot so the client stops showing its last
+            // combat HUD immediately after leaving/resetting a match instead
+            // of waiting for the 2s staleness timer.
+            ServerPlayNetworking.send(player, new CombatSyncPayload(
+                    "", "", 0, 0, 0,
+                    0, 0, 0, 0, 0,
+                    CombatSyncPayload.pack(false, false, GamePhase.CLOSED, null),
+                    0, 0, 0, 0, 0));
             return;
         }
 

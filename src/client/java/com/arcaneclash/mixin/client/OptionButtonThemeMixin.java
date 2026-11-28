@@ -1,5 +1,6 @@
 package com.arcaneclash.mixin.client;
 
+import com.arcaneclash.client.ClientUiStyle;
 import com.arcaneclash.client.MenuTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,6 +20,9 @@ public abstract class OptionButtonThemeMixin {
     private void arcaneClash$renderOptionButton(GuiGraphics graphics,
                                                 int mouseX, int mouseY,
                                                 float partialTick, CallbackInfo ci) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            return;
+        }
         Minecraft client = Minecraft.getInstance();
         if (!(client.screen instanceof OptionsScreen)
                 && !(client.screen instanceof OptionsSubScreen)

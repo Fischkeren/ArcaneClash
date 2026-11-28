@@ -22,7 +22,9 @@ public record UpdateAdminSettingsPayload(
         int ancientUnlockRound,
         boolean ancientRandom,
         int ancientUnlockInterval,
-        boolean allowSkillsBeforeStart
+        boolean allowSkillsBeforeStart,
+        int matchMode,
+        int captureScore
 ) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<UpdateAdminSettingsPayload> TYPE =
             new CustomPacketPayload.Type<>(ArcaneClash.id("update_admin_settings"));
@@ -43,6 +45,8 @@ public record UpdateAdminSettingsPayload(
                         buf.writeBoolean(payload.ancientRandom());
                         buf.writeVarInt(payload.ancientUnlockInterval());
                         buf.writeBoolean(payload.allowSkillsBeforeStart());
+                        buf.writeVarInt(payload.matchMode());
+                        buf.writeVarInt(payload.captureScore());
                     },
                     buf -> new UpdateAdminSettingsPayload(
                             buf.readBoolean(),
@@ -57,7 +61,9 @@ public record UpdateAdminSettingsPayload(
                             buf.readVarInt(),
                             buf.readBoolean(),
                             buf.readVarInt(),
-                            buf.readBoolean()
+                            buf.readBoolean(),
+                            buf.readVarInt(),
+                            buf.readVarInt()
                     )
             );
 

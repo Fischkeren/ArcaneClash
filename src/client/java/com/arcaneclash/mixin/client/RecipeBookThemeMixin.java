@@ -1,5 +1,6 @@
 package com.arcaneclash.mixin.client;
 
+import com.arcaneclash.client.ClientUiStyle;
 import com.arcaneclash.client.MenuTheme;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -23,6 +24,10 @@ public abstract class RecipeBookThemeMixin {
                                              int x, int y, int u, int v,
                                              int width, int height,
                                              Operation<Void> original) {
+        if (ClientUiStyle.useVanillaScreens()) {
+            original.call(graphics, texture, x, y, u, v, width, height);
+            return;
+        }
         MenuTheme.drawPanel(graphics, x, y, width, height, true);
     }
 }

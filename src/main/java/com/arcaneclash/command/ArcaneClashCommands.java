@@ -7,10 +7,12 @@ import com.arcaneclash.config.ArcaneClashConfig;
 import com.arcaneclash.config.ConfigManager;
 import com.arcaneclash.config.MatchRules;
 import com.arcaneclash.entity.PlayerDummyEntity;
+import com.arcaneclash.entity.vfx.VfxVariant;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.Team;
 import com.arcaneclash.net.ModNetworking;
 import com.arcaneclash.net.OpenAdminPayload;
+import com.arcaneclash.spell.SpellVfx;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -108,6 +110,16 @@ public final class ArcaneClashCommands {
                 .then(Commands.literal("cast")
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 5))
                                 .executes(ArcaneClashCommands::castSpell)))
+                .then(Commands.literal("vfx")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("variant", StringArgumentType.word())
+                                .suggests((context, builder) -> {
+                                    for (VfxVariant variant : VfxVariant.values()) {
+                                        builder.suggest(variant.name().toLowerCase(Locale.ROOT));
+                                    }
+                                    return builder.buildFuture();
+                                })
+                                .executes(ArcaneClashCommands::previewVfx)))
                 .then(Commands.literal("dummy")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("spawn")
@@ -134,6 +146,23 @@ public final class ArcaneClashCommands {
 
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.translatable("command.arcane_clash.help"), false);
+        return 1;
+    }
+
+    private static int previewVfx(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        String raw = StringArgumentType.getString(context, "variant").toUpperCase(Locale.ROOT);
+        VfxVariant variant;
+        try {
+            variant = VfxVariant.valueOf(raw);
+        } catch (IllegalArgumentException exception) {
+            context.getSource().sendFailure(Component.literal("Unknown VFX variant: " + raw));
+            return 0;
+        }
+        SpellVfx.preview(player, variant);
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.vfx_preview", variant.name().toLowerCase(Locale.ROOT)), false);
         return 1;
     }
 
@@ -299,6 +328,7 @@ public final class ArcaneClashCommands {
             case ARENA_MISSING -> failure(context.getSource(), "game.arcane_clash.arena_missing");
             case NEED_BOTH_TEAMS -> failure(context.getSource(), "game.arcane_clash.need_both_teams");
             case TEAMS_FULL -> failure(context.getSource(), "command.arcane_clash.teams_full");
+            case NO_CAPTURE_POINT -> failure(context.getSource(), "game.arcane_clash.no_capture_point");
         };
     }
 

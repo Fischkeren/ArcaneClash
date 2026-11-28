@@ -12,6 +12,28 @@ base {
 
 repositories {
 	// Add third-party mod repositories here when needed.
+	mavenCentral()
+	maven {
+		name = "GeckoLib"
+		url = "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/"
+		content {
+			includeGroup "software.bernie.geckolib"
+		}
+	}
+	maven {
+		name = "Modrinth"
+		url = "https://api.modrinth.com/maven"
+		content {
+			includeGroup "maven.modrinth"
+		}
+	}
+	maven {
+		name = "WispForest"
+		url = "https://maven.wispforest.io/releases/"
+		content {
+			includeGroup "io.wispforest"
+		}
+	}
 }
 
 loom {
@@ -30,6 +52,97 @@ dependencies {
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// GeckoLib 4.9.3 for 1.21.1 Fabric.
+	// Prerequisite: Fabric API (already declared above).
+	modImplementation "software.bernie.geckolib:geckolib-fabric-1.21.1:4.9.3"
+
+	// ---------------------------------------------------------------------
+	// Performance / fixes
+	// All of these require Fabric API where noted; Fabric API is already above.
+	// Versions are pinned by Modrinth version ID so the 1.21.1 jar is selected
+	// even when the same version number exists for other Minecraft versions.
+	// ---------------------------------------------------------------------
+	modImplementation "maven.modrinth:sodium:mc1.21.1-0.8.13-fabric"
+	modImplementation "maven.modrinth:lithium:mc1.21.1-0.15.4-fabric"
+	modImplementation "maven.modrinth:ferrite-core:7.0.3-fabric"
+	modImplementation "maven.modrinth:modernfix:5.25.1+mc1.21.1"
+	modImplementation "maven.modrinth:dynamic-fps:GBH14HiF"
+	modImplementation "maven.modrinth:clumps:3ene3W1l"
+	modImplementation "maven.modrinth:spark:cALUj9l1" // 火花
+	modImplementation "maven.modrinth:fabric-permissions-api:62DUD085" // required by spark
+	// 1.7.4 is the newest build without JiJ-bundled TRansition/TRender.
+	// Newer builds lose those nested libs to Loom's dev remapper and crash.
+	modImplementation "maven.modrinth:entityculling:eKX1ek3L"
+
+	// ---------------------------------------------------------------------
+	// UI / quality of life
+	// ---------------------------------------------------------------------
+	modImplementation "maven.modrinth:modmenu:6lgOkclV" // 模组菜单
+	modImplementation "maven.modrinth:placeholder-api:U5bhVym2" // required by Mod Menu
+	modImplementation "maven.modrinth:controlling:hGJDoW2W" // 键位冲突显示
+	modImplementation "maven.modrinth:searchables:tRdr8Bg3" // required by Controlling
+	modImplementation "maven.modrinth:mouse-tweaks:ylmBQ38A" // 鼠标手势
+	modImplementation "maven.modrinth:dynamiccrosshair:ubTNYZuL" // 动态准心
+	modImplementation "maven.modrinth:reeses-sodium-options:XtuPOKUN" // requires Sodium 0.8.13
+	modImplementation "maven.modrinth:lambdynamiclights:ksaGCvSu" // LambDynamicLights
+
+	// ---------------------------------------------------------------------
+	// JiJ libraries. Loom strips the "jars" declarations from remapped mods
+	// in dev, so these nested libraries are extracted to libs/ and added here.
+	// ---------------------------------------------------------------------
+	modImplementation files(
+			"libs/TRansition-1.0.28-1.21.1-fabric-SNAPSHOT.jar",
+			"libs/TRender-1.0.17-1.21.1-fabric-SNAPSHOT.jar",
+			"libs/dynamiccrosshair-api-9.11+1.21.1-fabric.jar",
+			"libs/libbamboo-2.25+1.21.1-fabric.jar",
+			"libs/basic-math-0.6.1.jar",
+			"libs/battery-2.0.0.jar",
+			"libs/voicechat-api-2.6.27.jar",
+			"libs/gson-0.1.3.1.jar",
+			"libs/jankson-0.1.3.1.jar",
+			"libs/jankson-1.2.2.jar",
+			"libs/netty-0.1.2.jar",
+			"libs/lambdynamiclights-4.8.11+1.21.1.jar",
+			"libs/lambdynamiclights-api-4.8.11+1.21.1.jar",
+			"libs/pridelib-1.2.4+1.21.1.jar",
+			"libs/spruceui-6.2.5+1.21.1.jar",
+			"libs/yumi-mc-foundation-1.0.0-beta.1+1.21.1.jar",
+			"libs/yumi-commons-core-1.0.0.jar",
+			"libs/yumi-commons-collections-1.0.0.jar",
+			"libs/yumi-commons-event-1.0.0.jar"
+	)
+	modImplementation "maven.modrinth:3dskinlayers:U5tvqtlF" // 3D 皮肤层
+	modImplementation "maven.modrinth:not-enough-animations:pPdRjl6T" // 更多动画
+	modImplementation "maven.modrinth:fallingleaves:Y0zS16Bk" // 落叶
+	modImplementation "maven.modrinth:cloth-config:HpMb5wGb" // required by Falling Leaves
+	modImplementation "maven.modrinth:entitytexturefeatures:AMUABkxD" // 实体纹理特性
+	modImplementation "maven.modrinth:entity-model-features:90RfzkYP" // 实体模型特性; requires ETF
+	modImplementation "maven.modrinth:continuity:kSPJ4hQv"
+	modImplementation "maven.modrinth:presence-footsteps:CrvsDgLW" // 脚步声
+	modImplementation "maven.modrinth:kirin:LqiO7ltE" // required by Presence Footsteps
+	// 万用皮肤补丁: its runtime bootstrap loads a non-remapped core jar and uses
+	// intermediary class names, which crashes Mixin preparation in a dev client.
+	// modImplementation "maven.modrinth:customskinloader:yyYvYfZI"
+	modImplementation "maven.modrinth:i18nupdatemod:4ihDUjWs" // 自动汉化更新
+
+	// ---------------------------------------------------------------------
+	// World tools / libraries
+	// ---------------------------------------------------------------------
+	modImplementation "maven.modrinth:litematica:o7i8oi1Z" // 投影
+	modImplementation "maven.modrinth:malilib:C99LEy6r" // required by Litematica
+	modImplementation "maven.modrinth:simple-voice-chat:dyhq1XyO" // 简单的语音聊天
+	modImplementation "maven.modrinth:owo-lib:m3XmDd8j" // owo
+	// owo-lib JiJ-bundles Endec, but Loom strips nested jars in dev; add it
+	// explicitly so its injected CompoundTag/PacketByteBuf interfaces compile.
+	implementation "io.wispforest:endec:0.1.5.1"
+	// Official Fabric Maven artifact: its POM pulls in the bundled Kotlin
+	// standard library, which the Modrinth artifact only ships as nested jars.
+	modImplementation "net.fabricmc:fabric-language-kotlin:1.14.2+kotlin.2.4.21"
+
+	// Iris 1.8.14-beta.1 requires Sodium 0.8.x. Disabled: its LevelRenderer mixin
+	// crashes in the dev environment (fabric-loader null mixin descriptor NPE).
+	// modImplementation "maven.modrinth:iris:1.8.14-beta.1+1.21.1-fabric"
 }
 
 processResources {
@@ -46,6 +159,9 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
 	withSourcesJar()
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21
@@ -54,6 +170,15 @@ java {
 jar {
 	from("LICENSE") {
 		rename { "${it}_${project.base.archivesName.get()}" }
+	}
+}
+
+// Development-only hook: `./gradlew runClient -PvfxDemo` makes the mod cycle
+// every spell VFX model in-game so the renderer can be inspected without
+// synthetic keyboard input.
+tasks.matching { it.name == "runClient" }.configureEach {
+	if (project.hasProperty("vfxDemo")) {
+		jvmArgs "-Darcaneclash.vfxDemo=true"
 	}
 }
 
