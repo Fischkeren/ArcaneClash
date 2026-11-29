@@ -1,0 +1,83 @@
+# 纳吉尼（Nagini）召唤机制 · 实现说明
+
+伏地魔专属机制的 **P0（骨架）** 版本。定位是**机制**而不是技能：不占 Z/X/C/V 四个技能槽，
+也不占 R 大招槽（大招仍是阿瓦达索命）。
+
+## 当前实现范围
+
+| 已实现 | 说明 |
+|---|---|
+| 自动召唤 | `voldemort_presence` 被动在**每回合开始**召唤 1 条纳吉尼 |
+| 跟随 / 索敌 | 跟主人 4 格内；16 格内自动索敌；被黑魔标记的目标优先（24 格） |
+| 咬击 | 1 秒 1 次：3 伤害 + 中毒 I 4 秒；对**已标记**目标 4.5 伤害；未标记目标附 3 秒发光 |
+| 可被击杀 | 30 生命，只有**敌方参赛玩家**能伤到它；环境伤害、队友、自己都无效 |
+| 清理 | 主人淘汰 / 离开 / 断线 / 换职业 / 回合与对局结束都会移除 |
+| 表现 | GeckoLib 模型 + 2 秒循环 `slither` 动画；32 秒不移动时动画降速到 0.55× |
+| 调试 | `/ac nagini`（OP）在面前召唤一条，可在主城直接看模型 |
+
+## 数值（P0）
+
+| 参数 | 值 | 备注 |
+|---|---|---|
+| 生命 | 30 | 约 2 个常规技能 |
+| 移速 | 0.32 | 略快于玩家步行 |
+| 攻击 | 3 / 1 秒 | 标记目标 4.5 |
+| 中毒 | 4 秒 | 不叠加 |
+| 索敌 | 16 格（标记 24 格） | 超出 40 格丢失目标 |
+| 追丢 | 28 格 | 瞬移回主人身边 |
+| 击退抗性 | 0.6 | |
+
+## 行为状态
+
+```
+FOLLOW（跟主人） --16 格内有敌人--> HUNT（追最近敌人 / 标记优先）
+HUNT --目标死亡或超 40 格--> FOLLOW
+任意 --主人失效/跨维度/淘汰/换职业--> 移除
+```
+
+`tick()` 里手写 AI（每 10 tick 重新寻路），没有使用原版 Goal，避免和本模组的队伍规则冲突。
+
+## 代码入口
+
+| 文件 | 作用 |
+|---|---|
+| `src/main/java/com/arcaneclash/entity/NaginiEntity.java` | 实体、AI、召唤/清理、GeckoLib 动画控制器 |
+| `src/main/java/com/arcaneclash/classsystem/Passives.java` | `VoldemortPresencePassive`：每回合召唤 + 抗性 I |
+| `src/main/java/com/arcaneclash/game/MatchManager.java` | `allowDamage` 伤害白名单、`onNaginiKilled`、淘汰/重置/断线清理 |
+| `src/main/java/com/arcaneclash/spell/SpellTargeting.java` | `isAlly` / `isFriendlySummon`：友方召唤物不挡主人射线、不吃主人 AoE |
+| `src/main/java/com/arcaneclash/spell/SpellCatalog.java` | 敌方大招的 `enemiesInRadius` 也能命中纳吉尼 |
+| `src/client/java/com/arcaneclash/client/NaginiModel.java` / `NaginiRenderer.java` | 客户端渲染 |
+| `src/main/java/com/arcaneclash/command/ArcaneClashCommands.java` | `/ac nagini` 调试命令 |
+
+## 资产管线
+
+美术源文件已放进仓库：`tools/nagini/`（`.bbmodel` + 5 张 16×16 贴图）。
+
+```powershell
+python tools/build_nagini_assets.py
+```
+
+脚本会把 Blockbench 工程转换成 GeckoLib 需要的三件套：
+
+- `assets/arcane_clash/geo/entity/nagini.geo.json`
+- `assets/arcane_clash/animations/entity/nagini.animation.json`
+- `assets/arcane_clash/textures/entity/nagini.png`（5 张 16×16 贴图打包成 128×64 图集）
+
+因为 GeckoLib 一个模型只能用一张贴图，而原模型每个面指向不同贴图，所以脚本把 5 张贴图
+拼成图集，并把每个面的 UV 偏移到对应格子（2× 放大，保持像素风锐利）。
+
+## 测试方法
+
+1. `./gradlew runClient`
+2. 主城直接 `/ac nagini`：看模型、动画、跟随与寻路；
+3. 完整流程：`/ac game open` → `/ac join` → `/ac team join red` → `/ac class select voldemort`
+   → 另开一个客户端进蓝队 → `/ac game start`，验证召唤、索敌、咬击、击杀与回合重置。
+
+## 下一阶段（P1，尚未实现）
+
+- 死亡后的**灵魂反噬**（3 秒缓慢 II + 虚弱 II）
+- 45 秒**重召冷却**（当前死亡后本回合不再出现）
+- 抗性 I 与纳吉尼存活**绑定**（死亡立即失效）
+- 击杀播报增强、屠蛇者增益、蛇血条 HUD
+- 主人潜行 = 召回（零新键位、零新网络包）
+- 音效与召唤特效打磨

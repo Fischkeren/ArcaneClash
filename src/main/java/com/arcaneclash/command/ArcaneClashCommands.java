@@ -6,6 +6,7 @@ import com.arcaneclash.classsystem.PlayerClass;
 import com.arcaneclash.config.ArcaneClashConfig;
 import com.arcaneclash.config.ConfigManager;
 import com.arcaneclash.config.MatchRules;
+import com.arcaneclash.entity.NaginiEntity;
 import com.arcaneclash.entity.PlayerDummyEntity;
 import com.arcaneclash.entity.vfx.VfxVariant;
 import com.arcaneclash.game.MatchManager;
@@ -154,6 +155,9 @@ public final class ArcaneClashCommands {
                                                 StringArgumentType.getString(context, "name")))))
                         .then(Commands.literal("remove").executes(ArcaneClashCommands::removeDummy))
                         .then(Commands.literal("clear").executes(ArcaneClashCommands::clearDummies)))
+                .then(Commands.literal("nagini")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ArcaneClashCommands::summonNagini))
                 .then(Commands.literal("admin")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("open").executes(ArcaneClashCommands::openAdminBackend))
@@ -171,6 +175,20 @@ public final class ArcaneClashCommands {
 
     private static int help(CommandSourceStack source) {
         source.sendSuccess(() -> Component.translatable("command.arcane_clash.help"), false);
+        return 1;
+    }
+
+    /** Debug helper: spawns Nagini next to the executing player (no match needed). */
+    private static int summonNagini(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        NaginiEntity nagini = NaginiEntity.summonFor(player);
+        if (nagini == null) {
+            context.getSource().sendFailure(Component.literal("Nagini spawn failed"));
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.nagini_spawned"), false);
         return 1;
     }
 

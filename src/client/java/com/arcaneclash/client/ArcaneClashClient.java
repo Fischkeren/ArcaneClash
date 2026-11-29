@@ -4,6 +4,7 @@ import com.arcaneclash.ArcaneClash;
 import com.arcaneclash.block.ModBlocks;
 import com.arcaneclash.block.StrongholdAltarBlockEntity;
 import com.arcaneclash.client.vfx.SpellVfxRenderer;
+import com.arcaneclash.entity.NaginiEntity;
 import com.arcaneclash.entity.PlayerDummyEntity;
 import com.arcaneclash.entity.vfx.SpellVfxEntity;
 import com.arcaneclash.net.AdminSettingsPayload;
@@ -80,6 +81,7 @@ public final class ArcaneClashClient implements ClientModInitializer {
             CombatHud.render(graphics);
         });
         EntityRendererRegistry.register(PlayerDummyEntity.TYPE, PlayerDummyRenderer::new);
+        EntityRendererRegistry.register(NaginiEntity.TYPE, NaginiRenderer::new);
         EntityRendererRegistry.register(SpellVfxEntity.TYPE, SpellVfxRenderer::new);
         BlockEntityRendererRegistry.register(ModBlocks.STRONGHOLD_ALTAR_ENTITY, context ->
                 new GeoBlockRenderer<StrongholdAltarBlockEntity>(

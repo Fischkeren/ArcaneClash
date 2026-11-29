@@ -479,6 +479,9 @@
   "game.arcane_clash.disarmed": "被缴械打断",
 
   "entity.arcane_clash.player_dummy": "假人",
+  "entity.arcane_clash.nagini": "纳吉尼",
+  "game.arcane_clash.nagini_killed": "%s 的纳吉尼被击杀了。",
+  "command.arcane_clash.nagini_spawned": "纳吉尼已被召唤。",
   "command.arcane_clash.dummy_spawned": "已生成假人：%s",
   "command.arcane_clash.dummy_spawn_failed": "无法生成假人。",
   "command.arcane_clash.dummy_none": "附近没有假人。",

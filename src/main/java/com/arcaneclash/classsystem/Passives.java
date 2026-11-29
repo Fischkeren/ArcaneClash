@@ -1,6 +1,7 @@
 package com.arcaneclash.classsystem;
 
 import com.arcaneclash.ArcaneClash;
+import com.arcaneclash.entity.NaginiEntity;
 import com.arcaneclash.game.PlayerProfile;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
@@ -54,6 +55,8 @@ public final class Passives {
                 ArcaneClash.id("harry_patronus_resonance")));
         PassiveRegistry.register(new GojoInfinityPassive(
                 ArcaneClash.id("gojo_infinity")));
+        PassiveRegistry.register(new VoldemortPresencePassive(
+                ArcaneClash.id("voldemort_presence")));
     }
 
     private static void register(String path, Holder<MobEffect> effect, int amplifier) {
@@ -99,6 +102,20 @@ public final class Passives {
         @Override
         public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
             profile.infinityPassive = true;
+        }
+    }
+
+    /**
+     * Voldemort's Parseltongue. The familiar is summoned at the start of every
+     * round; the resistance rider is the existing placeholder effect and is
+     * kept until the round-scoped backslash rules are implemented.
+     */
+    private record VoldemortPresencePassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+            NaginiEntity.summonFor(player);
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                    ROUND_DURATION, 0, false, false, true));
         }
     }
 }

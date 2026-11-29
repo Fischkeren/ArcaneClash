@@ -1,6 +1,7 @@
 package com.arcaneclash.block;
 
 import com.arcaneclash.ArcaneClash;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.BlockItem;
@@ -26,8 +27,10 @@ public final class ModBlocks {
             Registry.register(
                     BuiltInRegistries.BLOCK_ENTITY_TYPE,
                     ArcaneClash.id("cursed_stronghold_altar"),
-                    BlockEntityType.Builder.of(StrongholdAltarBlockEntity::new,
-                            STRONGHOLD_ALTAR).build(null)
+                    // Fabric's builder widens BlockEntityType.BlockEntitySupplier,
+                    // which is package-private in vanilla.
+                    FabricBlockEntityTypeBuilder.create(
+                            StrongholdAltarBlockEntity::new, STRONGHOLD_ALTAR).build()
             );
 
     public static final Item STRONGHOLD_ALTAR_ITEM = Registry.register(

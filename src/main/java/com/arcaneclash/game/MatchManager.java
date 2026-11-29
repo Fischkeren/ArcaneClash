@@ -9,6 +9,7 @@ import com.arcaneclash.classsystem.PlayerClass;
 import com.arcaneclash.config.ArcaneClashConfig;
 import com.arcaneclash.config.ConfigManager;
 import com.arcaneclash.config.MatchRules;
+import com.arcaneclash.entity.NaginiEntity;
 import com.arcaneclash.entity.PlayerDummyEntity;
 import com.arcaneclash.item.WandItems;
 import com.arcaneclash.map.LobbySpawn;
@@ -422,6 +423,7 @@ public final class MatchManager {
         }
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
+        NaginiEntity.despawnFor(player);
         participants.remove(player.getUUID());
         restoreLobby(player, profile);
         broadcast(Component.translatable("game.arcane_clash.left", player.getName()));
@@ -467,6 +469,9 @@ public final class MatchManager {
             profile.cooldowns.clear();
             profile.blackFlashCharges = 0;
             profile.masterBlackFlashCooldownUntil = 0L;
+            // The familiar belongs to the class, not the player: switching away
+            // from Voldemort (or back to him) starts from a clean slate.
+            NaginiEntity.despawnFor(player);
         }
         profile.clearShield();
         profile.resetResilience();
@@ -668,6 +673,8 @@ public final class MatchManager {
             profile.savedInventory = copyInventory(player);
             player.getInventory().clearContent();
         }
+        // Drop any familiar left over from lobby testing before passives run.
+        NaginiEntity.despawnFor(player);
         // A fresh match starts with all cooldowns cleared; between rounds the
         // map is intentionally left untouched so dying does not refund them.
         profile.cooldowns.clear();
@@ -705,8 +712,6 @@ public final class MatchManager {
         player.getFoodData().setFoodLevel(20);
         player.getFoodData().setSaturation(20.0F);
 
-        applyPassive(player, profile);
-
         if (arena != null && server != null) {
             ServerLevel level = arena.level(server);
             if (level != null) {
@@ -716,6 +721,8 @@ public final class MatchManager {
                 player.lookAt(EntityAnchorArgument.Anchor.EYES, arena.center());
             }
         }
+        // Applied after the teleport so summons appear at the round spawn.
+        applyPassive(player, profile);
     }
 
     private void applyPassive(ServerPlayer player, PlayerProfile profile) {
@@ -812,6 +819,7 @@ public final class MatchManager {
 
     private void reset(MinecraftServer server) {
         this.server = server;
+        NaginiEntity.despawnAll(server);
         for (PlayerProfile profile : participants.values()) {
             ServerPlayer player = online(profile);
             if (player != null) {
@@ -1861,8 +1869,7 @@ public final class MatchManager {
     }
 
     /** Direct killing-curse death: participants are eliminated, outsiders die normally. */
-    public void killByDeathCurse(ServerPlayer player) {
-        PlayerProfile profile = participants.get(player.getUUID());
+    public void killByDeathCurse(ServerPlayer player) {        PlayerProfile profile = participants.get(player.getUUID());
         if (phase != GamePhase.RUNNING && profile != null) {
             // Never eliminate a match participant outside a live round (for
             // example when testing ultimates before the match starts).
@@ -1873,6 +1880,16 @@ public final class MatchManager {
         } else {
             player.hurt(player.level().damageSources().magic(), 1000.0F);
         }
+    }
+
+    /** Called by the familiar when it dies. */
+    public void onNaginiKilled(NaginiEntity nagini) {
+        ServerPlayer owner = nagini.owner();
+        if (owner == null) {
+            return;
+        }
+        broadcast(Component.translatable("game.arcane_clash.nagini_killed", owner.getName())
+                .withStyle(ChatFormatting.DARK_RED));
     }
 
     /**
@@ -1970,6 +1987,18 @@ public final class MatchManager {
             return true;
         }
         ServerPlayer attacker = source.getEntity() instanceof ServerPlayer player ? player : null;
+        if (victim instanceof NaginiEntity nagini) {
+            // /kill and other admin-level damage always works.
+            if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                return true;
+            }
+            // The familiar is only vulnerable to enemy participants, and only
+            // while a round is live. Environment damage and friendly fire are
+            // always ignored.
+            return phase == GamePhase.RUNNING
+                    && attacker != null
+                    && nagini.isHostileTo(attacker);
+        }
         boolean victimInMatch = victim instanceof ServerPlayer player && participants.containsKey(player.getUUID());
         boolean attackerInMatch = attacker != null && participants.containsKey(attacker.getUUID());
 
@@ -2157,6 +2186,7 @@ public final class MatchManager {
         profile.resetResilience();
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
+        NaginiEntity.despawnFor(player);
         player.setHealth(player.getMaxHealth());
         player.setAbsorptionAmount(0.0F);
         player.removeAllEffects();
@@ -2603,6 +2633,7 @@ public final class MatchManager {
         PlayerProfile profile = participants.remove(player.getUUID());
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
+        NaginiEntity.despawnFor(player);
         lobbyChoices.remove(player.getUUID());
         if (profile == null) {
             return;

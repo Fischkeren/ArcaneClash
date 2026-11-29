@@ -2,6 +2,7 @@ package com.arcaneclash.spell;
 
 import com.arcaneclash.ArcaneClash;
 import com.arcaneclash.classsystem.PlayerClass;
+import com.arcaneclash.entity.NaginiEntity;
 import com.arcaneclash.entity.PlayerDummyEntity;
 import com.arcaneclash.game.CombatTuning;
 import com.arcaneclash.game.Faction;
@@ -1417,6 +1418,15 @@ public final class SpellCatalog {
                 caster.getBoundingBox().inflate(radius))) {
             if (dummy.isAlive() && dummy.position().distanceToSqr(caster.position()) <= radiusSquared) {
                 result.add(dummy);
+            }
+        }
+        // Enemy familiars count as valid area targets even though they are not
+        // match participants.
+        for (NaginiEntity nagini : level.getEntitiesOfClass(NaginiEntity.class,
+                caster.getBoundingBox().inflate(radius + 4.0))) {
+            if (nagini.isAlive() && !nagini.isOwnedBy(caster)
+                    && nagini.position().distanceToSqr(caster.position()) <= radiusSquared) {
+                result.add(nagini);
             }
         }
         return result;

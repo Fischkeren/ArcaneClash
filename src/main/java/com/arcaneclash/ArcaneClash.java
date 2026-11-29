@@ -7,6 +7,7 @@ import com.arcaneclash.classsystem.Passives;
 import com.arcaneclash.command.ArcaneClashCommands;
 import com.arcaneclash.config.ConfigManager;
 import com.arcaneclash.debug.VfxDemo;
+import com.arcaneclash.entity.NaginiEntity;
 import com.arcaneclash.entity.PlayerDummyEntity;
 import com.arcaneclash.entity.vfx.SpellVfxEntity;
 import com.arcaneclash.game.MatchManager;
@@ -37,6 +38,7 @@ public final class ArcaneClash implements ModInitializer {
     public void onInitialize() {
         ConfigManager.load();
         PlayerDummyEntity.init();
+        NaginiEntity.init();
         SpellVfxEntity.init();
         ModBlocks.init();
         AdminItems.init();

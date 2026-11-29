@@ -1,5 +1,6 @@
 package com.arcaneclash.spell;
 
+import com.arcaneclash.entity.NaginiEntity;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.PlayerProfile;
 import net.minecraft.core.BlockPos;
@@ -39,7 +40,8 @@ public final class SpellTargeting {
 
         AABB box = boundingBox(eye, end).inflate(1.0);
         List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class, box,
-                entity -> entity != caster && entity.isAlive() && !entity.isSpectator());
+                entity -> entity != caster && entity.isAlive() && !entity.isSpectator()
+                        && !isFriendlySummon(caster, entity));
 
         LivingEntity best = null;
         double bestDistance = Double.MAX_VALUE;
@@ -94,12 +96,23 @@ public final class SpellTargeting {
         if (target == caster) {
             return true;
         }
+        if (target instanceof NaginiEntity nagini) {
+            return nagini.isOwnedBy(caster);
+        }
         if (!(target instanceof ServerPlayer other)) {
             return false;
         }
         PlayerProfile own = MatchManager.INSTANCE.profile(caster);
         PlayerProfile theirs = MatchManager.INSTANCE.profile(other);
         return own != null && theirs != null && own.team != null && own.team == theirs.team;
+    }
+
+    /**
+     * True when the entity is a summon owned by the caster. Friendly summons
+     * must never block the caster's ray or be caught by their own area spells.
+     */
+    public static boolean isFriendlySummon(ServerPlayer caster, LivingEntity entity) {
+        return entity instanceof NaginiEntity nagini && nagini.isOwnedBy(caster);
     }
 
     /**
