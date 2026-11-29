@@ -3,9 +3,11 @@ package com.arcaneclash.client;
 import com.arcaneclash.ArcaneClash;
 import com.arcaneclash.classsystem.ClassRegistry;
 import com.arcaneclash.classsystem.PlayerClass;
+import com.arcaneclash.game.CombatTuning;
 import com.arcaneclash.game.Faction;
 import com.arcaneclash.game.GamePhase;
 import com.arcaneclash.game.ResourceKind;
+import com.arcaneclash.game.ShieldColor;
 import com.arcaneclash.net.CombatSyncPayload;
 import com.arcaneclash.net.ModNetworking;
 import com.arcaneclash.spell.Spell;
@@ -52,8 +54,8 @@ public final class CombatHud {
 
     private static final int SPELL_ICON_SIZE = 18;
     private static final Set<String> SPELL_ICON_IDS = Set.of(
-            "incendio", "expelliarmus", "protego", "obstruction", "stupefy",
-            "apparition", "lumos", "nox", "leviosa", "reparo", "alohomora",
+            "incendio", "expelliarmus", "protego", "stupefy",
+            "apparition", "lumos", "nox", "leviosa", "alohomora",
             "finite_incantatem", "avada_kedavra", "crucio", "imperio",
             "sectumsempra", "dark_mark", "bombarda"
     );
@@ -214,15 +216,21 @@ public final class CombatHud {
         graphics.drawCenteredString(client.font, playerClass.displayName(),
                 barX + barW / 2, 12, 0xFFFFFFFF);
 
-        float shield = Mth.clamp((float) current.shield() / 10.0F, 0.0F, 1.0F);
+        float shield = Mth.clamp((float) current.shield()
+                / (float) CombatTuning.SHIELD_CAPACITY, 0.0F, 1.0F);
+        float resilience = Mth.clamp((float) current.resilience()
+                / (float) CombatTuning.BASE_RESILIENCE, 0.0F, 1.0F);
         float health = Mth.clamp(client.player.getHealth()
                 / client.player.getMaxHealth(), 0.0F, 1.0F);
         float food = Mth.clamp(client.player.getFoodData().getFoodLevel() / 20.0F,
                 0.0F, 1.0F);
+        int shieldColor = current.shieldColor() == ShieldColor.RED.ordinal()
+                ? 0xFFE04A4A : 0xFFD8B45A;
 
-        drawStatusBar(graphics, barX, 30, barW, 3, shield, 0xFF66D9E8);
+        drawStatusBar(graphics, barX, 30, barW, 3, shield, shieldColor);
         drawStatusBar(graphics, barX, 37, barW, 6, health, 0xFFE04A4A);
-        drawStatusBar(graphics, barX, 47, barW, 3, food, 0xFFD8A24A);
+        drawStatusBar(graphics, barX, 44, barW, 2, resilience, 0xFF8FA3A5);
+        drawStatusBar(graphics, barX, 48, barW, 3, food, 0xFFD8A24A);
     }
 
     private static void drawStatusBar(GuiGraphics graphics, int x, int y,

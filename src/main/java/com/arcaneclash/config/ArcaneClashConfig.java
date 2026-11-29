@@ -18,6 +18,12 @@ public final class ArcaneClashConfig {
     public double[] blueSpawn;
     public double[] spectatorSpawn;
 
+    /**
+     * Name of the saved map (file under {@code <world>/arcane_clash_maps/})
+     * whose bounds are currently active. Null/blank = manual arena corners.
+     */
+    public String activeMap;
+
     public int teamSize = 5;
     public int countdownSeconds = 10;
     public int roundEndSeconds = 5;

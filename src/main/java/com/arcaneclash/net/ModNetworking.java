@@ -196,7 +196,7 @@ public final class ModNetworking {
             // combat HUD immediately after leaving/resetting a match instead
             // of waiting for the 2s staleness timer.
             ServerPlayNetworking.send(player, new CombatSyncPayload(
-                    "", "", 0, 0, 0,
+                    "", "", 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0,
                     CombatSyncPayload.pack(false, false, GamePhase.CLOSED, null),
                     0, 0, 0, 0, 0));
@@ -237,6 +237,8 @@ public final class ModNetworking {
                 (int) Math.round(profile.mana),
                 (int) Math.round(profile.maxResource()),
                 (int) Math.round(profile.shield),
+                profile.shieldColor.ordinal(),
+                (int) Math.round(profile.resilience),
                 cooldowns[0], cooldowns[1], cooldowns[2], cooldowns[3], cooldowns[4],
                 CombatSyncPayload.pack(active, profile.alive, phase, profile.team),
                 MatchManager.INSTANCE.roundNumber(),

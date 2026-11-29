@@ -17,6 +17,8 @@ public record CombatSyncPayload(
         int mana,
         int maxMana,
         int shield,
+        int shieldColor,
+        int resilience,
         int cooldown0,
         int cooldown1,
         int cooldown2,
@@ -45,6 +47,8 @@ public record CombatSyncPayload(
                         buf.writeVarInt(payload.mana());
                         buf.writeVarInt(payload.maxMana());
                         buf.writeVarInt(payload.shield());
+                        buf.writeVarInt(payload.shieldColor());
+                        buf.writeVarInt(payload.resilience());
                         buf.writeVarInt(payload.cooldown0());
                         buf.writeVarInt(payload.cooldown1());
                         buf.writeVarInt(payload.cooldown2());
@@ -60,6 +64,8 @@ public record CombatSyncPayload(
                     buf -> new CombatSyncPayload(
                             buf.readUtf(),
                             buf.readUtf(),
+                            buf.readVarInt(),
+                            buf.readVarInt(),
                             buf.readVarInt(),
                             buf.readVarInt(),
                             buf.readVarInt(),

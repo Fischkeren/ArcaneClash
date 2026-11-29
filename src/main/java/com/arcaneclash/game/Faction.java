@@ -13,7 +13,7 @@ public enum Faction {
     DEATH_EATER(Theme.HOGWARTS, "death_eater", ResourceKind.MANA,
             true, true, false),
     MUGGLE(Theme.HOGWARTS, "muggle", ResourceKind.NONE,
-            false, true, true),
+            true, true, true),
     JUJUTSU(Theme.JUJUTSU, "jujutsu", ResourceKind.CURSED_ENERGY,
             true, false, false);
 

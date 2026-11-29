@@ -11,13 +11,20 @@ import com.arcaneclash.config.ConfigManager;
 import com.arcaneclash.config.MatchRules;
 import com.arcaneclash.entity.PlayerDummyEntity;
 import com.arcaneclash.item.WandItems;
+import com.arcaneclash.map.LobbySpawn;
+import com.arcaneclash.map.ServerMapStore;
 import com.arcaneclash.net.SpellUnlockPayload;
 import com.arcaneclash.spell.BlackFlash;
+import com.arcaneclash.spell.Domains;
 import com.arcaneclash.spell.Spell;
 import com.arcaneclash.spell.SpellAccess;
 import com.arcaneclash.spell.SpellEffects;
 import com.arcaneclash.spell.SpellRegistry;
+import com.arcaneclash.spell.SpellTag;
+import com.arcaneclash.spell.SpellVfx;
+import com.arcaneclash.spell.SpellTags;
 import com.arcaneclash.spell.SpellTargeting;
+import com.arcaneclash.spell.ShieldInteraction;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -98,6 +105,10 @@ public final class MatchManager {
                                 LivingEntity target) {
     }
 
+    private record DomainInstance(UUID caster, ResourceLocation spellId,
+                                  Domains.Domain domain, Vec3 center, long endTick) {
+    }
+
     private static final class CapturePoint {
         final BlockPos pos;
         Team owner;
@@ -112,6 +123,7 @@ public final class MatchManager {
     private final Map<UUID, PlayerProfile> lobbyChoices = new LinkedHashMap<>();
     private final Map<Team, Integer> roundWins = new EnumMap<>(Team.class);
     private final Map<UUID, SpellChannel> channels = new ConcurrentHashMap<>();
+    private final Map<UUID, DomainInstance> domains = new ConcurrentHashMap<>();
 
     private final Set<ResourceLocation> unlockedBlack = new LinkedHashSet<>();
     private final Set<ResourceLocation> unlockedAncient = new LinkedHashSet<>();
@@ -409,6 +421,7 @@ public final class MatchManager {
             eliminate(player);
         }
         channels.remove(player.getUUID());
+        domains.remove(player.getUUID());
         participants.remove(player.getUUID());
         restoreLobby(player, profile);
         broadcast(Component.translatable("game.arcane_clash.left", player.getName()));
@@ -456,10 +469,12 @@ public final class MatchManager {
             profile.masterBlackFlashCooldownUntil = 0L;
         }
         profile.clearShield();
+        profile.resetResilience();
 
         if (!lobby) {
             if (classChanged) {
                 channels.remove(player.getUUID());
+                domains.remove(player.getUUID());
             }
             if (phase == GamePhase.COUNTDOWN) {
                 player.removeAllEffects();
@@ -669,8 +684,18 @@ public final class MatchManager {
         // match or an actual class change clears them.
         profile.mana = profile.maxResource();
         profile.clearShield();
+        profile.resetResilience();
+        if (profile.blackFlashCharges > 0) {
+            Spell ultimate = profile.playerClass() == null
+                    ? null : profile.playerClass().ultimate();
+            if (ultimate != null) {
+                profile.cooldowns.put(ultimate.id(), player.serverLevel().getGameTime()
+                        + ultimate.cooldownTicks());
+            }
+        }
         profile.blackFlashCharges = 0;
         channels.remove(player.getUUID());
+        domains.remove(player.getUUID());
 
         player.setGameMode(GameType.ADVENTURE);
         player.removeAllEffects();
@@ -825,6 +850,7 @@ public final class MatchManager {
 
     private void restoreLobby(ServerPlayer player, PlayerProfile profile) {
         profile.clearShield();
+        profile.resetResilience();
         if (profile.savedInventory != null) {
             restoreInventory(player, profile.savedInventory);
             profile.savedInventory = null;
@@ -841,9 +867,19 @@ public final class MatchManager {
         player.setGameMode(profile.lobbyGameType);
         player.displayClientMessage(Component.empty(), true);
 
-        ServerLevel lobby = server == null ? null : server.getLevel(profile.lobbyDimension);
-        if (lobby != null) {
-            player.teleportTo(lobby, profile.lobbyX, profile.lobbyY, profile.lobbyZ,
+        // A server-wide lobby (world/arcane_clash_lobby.json) takes priority;
+        // otherwise restore the position the player entered the match from.
+        ServerLevel lobby = ServerMapStore.lobbyLevel(server);
+        LobbySpawn lobbySpawn = ServerMapStore.lobby();
+        if (lobby != null && lobbySpawn != null) {
+            player.teleportTo(lobby, lobbySpawn.x, lobbySpawn.y, lobbySpawn.z,
+                    lobbySpawn.yaw, lobbySpawn.pitch);
+            return;
+        }
+
+        ServerLevel originalLobby = server == null ? null : server.getLevel(profile.lobbyDimension);
+        if (originalLobby != null) {
+            player.teleportTo(originalLobby, profile.lobbyX, profile.lobbyY, profile.lobbyZ,
                     profile.lobbyYaw, profile.lobbyPitch);
         }
     }
@@ -854,6 +890,8 @@ public final class MatchManager {
 
     private void tick(MinecraftServer server) {
         this.server = server;
+        tickCombatStates();
+        tickDomains();
 
         switch (phase) {
             case COUNTDOWN -> {
@@ -915,8 +953,12 @@ public final class MatchManager {
     }
 
     private void regenerateMana(Collection<PlayerProfile> profiles) {
+        long now = server == null ? 0L : server.overworld().getGameTime();
         for (PlayerProfile profile : profiles) {
             if (!profile.alive) {
+                continue;
+            }
+            if (now < profile.manaRegenBlockUntil) {
                 continue;
             }
             double max = profile.maxResource();
@@ -927,6 +969,368 @@ public final class MatchManager {
                 profile.mana = Math.min(max, profile.mana + profile.resourceRegenPerTick());
             }
         }
+    }
+
+    /** Per-tick shield expiry, heavy-shield slow and resilience regeneration. */
+    private void tickCombatStates() {
+        if (server == null) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        tickCombatStates(participants.values(), now);
+        if (preMatchCastingAllowed()) {
+            tickCombatStates(lobbyChoices.values(), now);
+        }
+    }
+
+    private void tickCombatStates(Collection<PlayerProfile> profiles, long now) {
+        for (PlayerProfile profile : profiles) {
+            if (profile.shield > 0 && now > profile.shieldExpireTick) {
+                profile.expireShield(now);
+            }
+
+            ServerPlayer player = online(profile);
+            if (player != null && profile.hasShield(now)) {
+                // Heavy 2: slowness II approximates the documented -22% speed.
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        10, 1, false, false, true));
+            }
+            if (player != null && profile.mana < 0.0) {
+                player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
+                        10, 0, false, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        10, 0, false, false, true));
+            }
+            if (player != null && now < profile.domainLockUntil) {
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        10, 6, false, false, true));
+                player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,
+                        10, 0, false, false, true));
+            }
+
+            if (now >= profile.stunUntil) {
+                profile.stunTier = 0;
+            }
+            if (profile.resilience < CombatTuning.BASE_RESILIENCE
+                    && now >= profile.resilienceRegenStartTick) {
+                profile.resilience = Math.min(CombatTuning.BASE_RESILIENCE,
+                        profile.resilience + CombatTuning.RESILIENCE_REGEN_PER_SECOND / 20.0);
+            }
+        }
+    }
+
+    private void applyResilienceHit(ServerPlayer victim, PlayerProfile profile,
+                                    double cost, int tier, long now) {
+        if (now < profile.stunImmunityUntil) {
+            return;
+        }
+        if (now < profile.stunUntil) {
+            long max = profile.stunStartTick + profile.stunBaseTicks
+                    + CombatTuning.STUN_MAX_EXTENSION_TICKS;
+            profile.stunUntil = Math.min(max,
+                    profile.stunUntil + CombatTuning.STUN_EXTENSION_TICKS);
+            return;
+        }
+
+        profile.resilience -= cost;
+        profile.resilienceRegenStartTick = now + CombatTuning.RESILIENCE_REGEN_DELAY_TICKS;
+        if (profile.resilience > 0.0) {
+            return;
+        }
+
+        profile.resilience = CombatTuning.BASE_RESILIENCE;
+        if (profile.infinityPassive && tier >= 2
+                && tryGojoInfinity(victim, profile, now)) {
+            return;
+        }
+        int baseTicks = switch (tier) {
+            case 3 -> CombatTuning.DAZE_STUN_TICKS;
+            case 2 -> CombatTuning.HEAVY_STUN_TICKS;
+            default -> CombatTuning.LIGHT_STUN_TICKS;
+        };
+        double reduction = Math.max(0.0, Math.min(CombatTuning.CONTROL_REDUCTION_CAP,
+                profile.controlReduction));
+        int ticks = Math.max(1, (int) Math.round(baseTicks * (1.0 - reduction)));
+
+        profile.stunTier = tier;
+        profile.stunStartTick = now;
+        profile.stunBaseTicks = ticks;
+        profile.stunUntil = now + ticks;
+        profile.stunImmunityUntil = profile.stunUntil + CombatTuning.STUN_IMMUNITY_TICKS;
+        victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                ticks + 5, tier >= 3 ? 6 : (tier == 2 ? 4 : 1),
+                false, false, true));
+        if (tier >= 3) {
+            victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,
+                    ticks + 5, 0, false, false, true));
+        }
+    }
+
+    /**
+     * Gojo's Infinity approximation: control/heavy hits that would trigger a
+     * hard stun are cancelled while cursed energy is available. Three cancels
+     * within 10 seconds open a 3-second overload window where control works.
+     */
+    private boolean tryGojoInfinity(ServerPlayer player, PlayerProfile profile,
+                                    long now) {
+        if (now < profile.infinityOverloadUntil) {
+            return false;
+        }
+        if (profile.mana < 15.0) {
+            return false;
+        }
+        profile.mana -= 15.0;
+        if (now - profile.infinityWindowStart > 200L) {
+            profile.infinityWindowStart = now;
+            profile.infinityTriggers = 0;
+        }
+        profile.infinityTriggers++;
+        if (profile.infinityTriggers >= 3
+                && now >= profile.infinityOverloadCooldownUntil) {
+            profile.infinityOverloadUntil = now + 60L;
+            profile.infinityOverloadCooldownUntil = now + 300L;
+            profile.infinityTriggers = 0;
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.infinity_overload")
+                    .withStyle(ChatFormatting.RED), true);
+        }
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                20, 0, false, false, true));
+        return true;
+    }
+
+    private static boolean isBehindShield(ServerPlayer victim, ServerPlayer attacker) {
+        if (attacker == null) {
+            return false;
+        }
+        Vec3 look = victim.getLookAngle();
+        Vec3 front = new Vec3(look.x, 0.0, look.z);
+        Vec3 toAttacker = new Vec3(attacker.getX() - victim.getX(), 0.0,
+                attacker.getZ() - victim.getZ());
+        if (front.lengthSqr() < 1.0E-4 || toAttacker.lengthSqr() < 1.0E-4) {
+            return false;
+        }
+        return front.normalize().dot(toAttacker.normalize())
+                < CombatTuning.SHIELD_BACK_DOT;
+    }
+
+    // ------------------------------------------------------------------
+    // Domain expansions
+    // ------------------------------------------------------------------
+
+    private void tickDomains() {
+        if (server == null || domains.isEmpty()) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        List<UUID> expired = new ArrayList<>();
+        for (DomainInstance instance : domains.values()) {
+            ServerPlayer caster = server.getPlayerList().getPlayer(instance.caster());
+            PlayerProfile profile = participants.get(instance.caster());
+            if (caster == null || profile == null || !profile.alive) {
+                expired.add(instance.caster());
+                continue;
+            }
+            if (now >= instance.endTick()) {
+                expired.add(instance.caster());
+                continue;
+            }
+            if (now % 20 == 0) {
+                applyDomainTick(instance, caster, profile, now);
+            }
+        }
+        for (UUID id : expired) {
+            endDomain(id, now, true);
+        }
+    }
+
+    /** Opens a persistent domain; called by the domain ultimate's cast effect. */
+    public void startDomain(ServerPlayer caster, PlayerProfile profile,
+                            ResourceLocation spellId) {
+        if (server == null) {
+            return;
+        }
+        Domains.Domain domain = Domains.get(spellId);
+        if (domain == null) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        Vec3 center = caster.position();
+
+        boolean suppressed = false;
+        boolean mutual = false;
+        List<UUID> toEnd = new ArrayList<>();
+        for (DomainInstance other : domains.values()) {
+            if (other.caster().equals(caster.getUUID())) {
+                continue;
+            }
+            if (!domainsOverlap(center, domain.radius(), other)) {
+                continue;
+            }
+            double gap = Math.abs(domain.power() - other.domain().power());
+            if (gap < CombatTuning.DOMAIN_CLASH_POWER_GAP) {
+                mutual = true;
+                toEnd.add(other.caster());
+            } else if (other.domain().power() > domain.power()) {
+                suppressed = true;
+            } else {
+                toEnd.add(other.caster());
+            }
+        }
+
+        if (suppressed) {
+            applyDomainWeakness(caster, profile, now);
+            caster.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.domain_suppressed")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (mutual) {
+            for (UUID id : toEnd) {
+                endDomain(id, now, true);
+            }
+            applyDomainWeakness(caster, profile, now);
+            caster.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.domain_cancelled")
+                    .withStyle(ChatFormatting.YELLOW), true);
+            return;
+        }
+
+        for (UUID id : toEnd) {
+            endDomain(id, now, true);
+        }
+        domains.remove(caster.getUUID());
+        domains.put(caster.getUUID(), new DomainInstance(caster.getUUID(), spellId,
+                domain, center, now + CombatTuning.DOMAIN_DURATION_TICKS));
+
+        ServerLevel level = caster.serverLevel();
+        SpellVfx.domain(level, center, domain.radius(), domain.color(), 60);
+        SpellVfx.ring(level, center, domain.radius(), domain.color(), 40);
+        Spell spell = SpellRegistry.get(spellId);
+        Component name = spell == null
+                ? Component.literal(spellId.getPath())
+                : spell.displayName();
+        broadcast(Component.translatable("game.arcane_clash.domain_started",
+                caster.getName(), name).withStyle(ChatFormatting.GOLD));
+    }
+
+    private void applyDomainTick(DomainInstance instance, ServerPlayer caster,
+                                 PlayerProfile casterProfile, long now) {
+        Domains.Domain domain = instance.domain();
+        ServerLevel level = caster.serverLevel();
+        casterProfile.lastSpellId = instance.spellId();
+        casterProfile.lastSpellTick = now;
+
+        double radiusSquared = domain.radius() * domain.radius();
+        for (PlayerProfile targetProfile : participants.values()) {
+            if (!targetProfile.alive) {
+                continue;
+            }
+            if (targetProfile.team != null
+                    && targetProfile.team == casterProfile.team) {
+                continue;
+            }
+            ServerPlayer target = online(targetProfile);
+            if (target == null || target.level() != level) {
+                continue;
+            }
+            if (target.position().distanceToSqr(instance.center()) > radiusSquared) {
+                continue;
+            }
+
+            target.hurt(level.damageSources().indirectMagic(caster, caster),
+                    (float) domain.damagePerSecond());
+            applyDomainEffect(domain.effect(), target, targetProfile, level);
+        }
+
+        if (now % 40 == 0) {
+            SpellVfx.ring(level, instance.center(), domain.radius(),
+                    domain.color(), 28);
+        }
+    }
+
+    private void applyDomainEffect(Domains.Effect effect, ServerPlayer target,
+                                   PlayerProfile targetProfile, ServerLevel level) {
+        switch (effect) {
+            case GOJO_LOCK -> {
+                targetProfile.domainLockUntil = level.getGameTime() + 40;
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        40, 6, false, false, true));
+                target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,
+                        40, 0, false, false, true));
+            }
+            case SUKUNA_SLASH -> level.sendParticles(
+                    ParticleTypes.SOUL_FIRE_FLAME,
+                    target.getX(), target.getY() + 0.8, target.getZ(),
+                    18, 0.4, 0.5, 0.4, 0.06);
+            case MEGUMI_SHADOW -> {
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        40, 1, false, false, true));
+                level.sendParticles(ParticleTypes.SMOKE,
+                        target.getX(), target.getY() + 0.8, target.getZ(),
+                        18, 0.4, 0.5, 0.4, 0.03);
+            }
+            case DAGON_WATER -> {
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        40, 3, false, false, true));
+                level.sendParticles(ParticleTypes.SPLASH,
+                        target.getX(), target.getY() + 0.8, target.getZ(),
+                        20, 0.5, 0.4, 0.5, 0.1);
+            }
+            case HANAMI_BLIGHT -> {
+                targetProfile.manaRegenBlockUntil = level.getGameTime() + 40;
+                target.addEffect(new MobEffectInstance(MobEffects.POISON,
+                        40, 0, false, false, true));
+                level.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR,
+                        target.getX(), target.getY() + 0.8, target.getZ(),
+                        16, 0.5, 0.5, 0.5, 0.02);
+            }
+            case MAHITO_SOUL -> {
+                switch (target.getRandom().nextInt(3)) {
+                    case 0 -> target.addEffect(new MobEffectInstance(
+                            MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
+                    case 1 -> {
+                        target.addEffect(new MobEffectInstance(
+                                MobEffects.BLINDNESS, 50, 0));
+                        target.addEffect(new MobEffectInstance(
+                                MobEffects.CONFUSION, 60, 0));
+                    }
+                    default -> target.addEffect(new MobEffectInstance(
+                            MobEffects.CONFUSION, 70, 0));
+                }
+                level.sendParticles(ParticleTypes.SOUL,
+                        target.getX(), target.getY() + 0.8, target.getZ(),
+                        20, 0.4, 0.5, 0.4, 0.03);
+            }
+        }
+    }
+
+    private void endDomain(UUID casterId, long now, boolean applyWeakness) {
+        DomainInstance instance = domains.remove(casterId);
+        if (instance == null || !applyWeakness) {
+            return;
+        }
+        ServerPlayer caster = server == null ? null
+                : server.getPlayerList().getPlayer(casterId);
+        PlayerProfile profile = participants.get(casterId);
+        if (caster != null && profile != null && profile.alive) {
+            applyDomainWeakness(caster, profile, now);
+        }
+    }
+
+    private void applyDomainWeakness(ServerPlayer caster, PlayerProfile profile,
+                                     long now) {
+        caster.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
+                CombatTuning.DOMAIN_WEAKNESS_TICKS, 1, false, false, true));
+        caster.displayClientMessage(Component.translatable(
+                        "game.arcane_clash.domain_ended")
+                .withStyle(ChatFormatting.GRAY), true);
+    }
+
+    private static boolean domainsOverlap(Vec3 center, double radius,
+                                          DomainInstance other) {
+        double combined = radius + other.domain().radius();
+        return center.distanceToSqr(other.center()) <= combined * combined;
     }
 
     private void enforceArena() {
@@ -1003,16 +1407,18 @@ public final class MatchManager {
         }
 
         long gameTime = player.serverLevel().getGameTime();
-        if (profile.shield > 0 && gameTime <= profile.shieldExpireTick) {
+        if (profile.hasShield(gameTime)) {
             line.append(Component.literal("  "))
                     .append(Component.translatable("hud.arcane_clash.shield",
                                     Integer.toString((int) Math.ceil(profile.shield)))
                             .withStyle(ChatFormatting.AQUA));
-        } else if (gameTime < profile.shieldBreakUntil) {
+        } else if (gameTime < Math.max(profile.shieldCooldownUntil,
+                profile.shieldBreakUntil)) {
             line.append(Component.literal("  "))
                     .append(Component.translatable("hud.arcane_clash.shield_cooldown",
                                     String.format(Locale.ROOT, "%.1f",
-                                            (profile.shieldBreakUntil - gameTime) / 20.0))
+                                            (Math.max(profile.shieldCooldownUntil,
+                                                    profile.shieldBreakUntil) - gameTime) / 20.0))
                             .withStyle(ChatFormatting.DARK_GRAY));
         }
 
@@ -1240,19 +1646,77 @@ public final class MatchManager {
         }
 
         long now = player.serverLevel().getGameTime();
+        int stunTier = profile.currentStunTier(now);
+        if (stunTier >= 2) {
+            player.displayClientMessage(Component.translatable("game.arcane_clash.stunned")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (stunTier == 1 && slot == 4) {
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.stunned_ult")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (now < profile.silenceUntil && !SpellTags.isBase(spell.id())) {
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.silenced")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (now < profile.domainLockUntil) {
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.domain_locked")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        boolean yujiUlt = "yuji_ultimate".equals(spell.id().getPath());
+        if (yujiUlt && profile.blackFlashCharges > 0) {
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.black_flash_active")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
         long cooldownEnd = profile.cooldowns.getOrDefault(spell.id(), 0L);
         if (now < cooldownEnd) {
             player.displayClientMessage(Component.translatable("hud.arcane_clash.on_cooldown")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
-        if (profile.mana < spell.manaCost()) {
-            player.displayClientMessage(Component.translatable("hud.arcane_clash.no_mana")
+        if (slot == 4 && profile.mana + 1.0E-6 < profile.maxResource()) {
+            player.displayClientMessage(Component.translatable(
+                            "hud.arcane_clash.ultimate_not_full")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
+        boolean noResource = faction.resource() == ResourceKind.NONE;
+        boolean cursed = faction == Faction.JUJUTSU;
+        if (!noResource) {
+            if (cursed) {
+                if (profile.mana - spell.manaCost()
+                        < CombatTuning.CURSED_ENERGY_OVERDRAFT_FLOOR) {
+                    player.displayClientMessage(Component.translatable(
+                                    "hud.arcane_clash.no_mana")
+                            .withStyle(ChatFormatting.RED), true);
+                    return;
+                }
+            } else if (profile.mana < spell.manaCost()) {
+                player.displayClientMessage(Component.translatable(
+                                "hud.arcane_clash.no_mana")
+                        .withStyle(ChatFormatting.RED), true);
+                return;
+            }
+        }
 
-        profile.mana -= spell.manaCost();
+        boolean domainSpell = Domains.isDomain(spell.id());
+        if (domainSpell) {
+            profile.mana = 0.0;
+        } else if (!noResource) {
+            profile.mana -= spell.manaCost();
+        }
+        profile.lastSpellId = spell.id();
+        profile.lastSpellTick = now;
+        player.removeEffect(MobEffects.INVISIBILITY);
         SpellEffects.castBurst(player, profile, spell.isUltimate());
         if (spell.channelTicks() > 0) {
             startChannel(player, profile, spell, slot);
@@ -1261,6 +1725,17 @@ public final class MatchManager {
         profile.cooldowns.put(spell.id(), now + spell.cooldownTicks());
         spell.cast(player, profile);
         refreshHud(player);
+    }
+
+    /** Obliviate-style silence: only basic spells remain castable. */
+    public void silence(ServerPlayer target, int ticks) {
+        PlayerProfile profile = participants.get(target.getUUID());
+        if (profile == null) {
+            profile = lobbyChoices.get(target.getUUID());
+        }
+        if (profile != null) {
+            profile.silenceUntil = target.serverLevel().getGameTime() + ticks;
+        }
     }
 
     private void startChannel(ServerPlayer player, PlayerProfile profile, Spell spell, int slot) {
@@ -1315,7 +1790,10 @@ public final class MatchManager {
                     SpellEffects.castBurst(player, profile, spell.isUltimate());
                     // Always refresh the cooldown when the channel completes.
                     // (Avada already started its cooldown at channel start.)
-                    if (!spell.cooldownStartsOnChannel()) {
+                    // Yuji's ultimate enters cooldown only after its three
+                    // guaranteed Black Flash charges have been used.
+                    if (!spell.cooldownStartsOnChannel()
+                            && !"yuji_ultimate".equals(spell.id().getPath())) {
                         profile.cooldowns.put(spell.id(), now + spell.cooldownTicks());
                     }
                     if (spell.immobilizesCaster()) {
@@ -1459,10 +1937,7 @@ public final class MatchManager {
         if (profile == null && preMatchCastingAllowed()) {
             profile = lobbyChoices.get(attacker.getUUID());
         }
-        if (profile == null || profile.blackFlashCharges <= 0) {
-            return;
-        }
-        if (damageTaken <= 0.0F) {
+        if (profile == null || damageTaken <= 0.0F) {
             return;
         }
         PlayerClass playerClass = profile.playerClass();
@@ -1470,7 +1945,23 @@ public final class MatchManager {
                 || !"yuji_itadori".equals(playerClass.id().getPath())) {
             return;
         }
-        profile.blackFlashCharges--;
+        boolean guaranteed = profile.blackFlashCharges > 0;
+        if (!guaranteed
+                && attacker.getRandom().nextFloat() >= CombatTuning.BLACK_FLASH_CHANCE) {
+            return;
+        }
+        if (guaranteed) {
+            profile.blackFlashCharges--;
+            if (profile.blackFlashCharges == 0) {
+                Spell ultimate = playerClass.ultimate();
+                if (ultimate != null) {
+                    profile.cooldowns.put(ultimate.id(),
+                            attacker.serverLevel().getGameTime()
+                                    + ultimate.cooldownTicks());
+                }
+            }
+        }
+        profile.mana = profile.maxResource();
         BlackFlash.apply(attacker, victim, damageTaken);
     }
 
@@ -1514,31 +2005,89 @@ public final class MatchManager {
         if (!allowed) {
             return false;
         }
+        if (attacker != null) {
+            attacker.removeEffect(MobEffects.INVISIBILITY);
+        }
 
         long now = victim.level().getGameTime();
-        if (victimProfile.shield > 0 && isShieldBlockable(source)) {
-            ServerPlayer shieldVictim = (ServerPlayer) victim;
+        PlayerProfile attackerProfile = attacker == null ? null
+                : participants.get(attacker.getUUID());
+        boolean basic = source.is(DamageTypes.PLAYER_ATTACK);
+        Spell spell = null;
+        if (!basic && attackerProfile != null && attackerProfile.lastSpellId != null
+                && now - attackerProfile.lastSpellTick <= 100L) {
+            spell = SpellRegistry.get(attackerProfile.lastSpellId);
+        }
+        SpellTag tag = spell == null ? SpellTag.DAMAGE : spell.tag();
+        ShieldInteraction interaction = spell == null
+                ? ShieldInteraction.NORMAL
+                : spell.shieldInteraction();
+        if (spell != null && spell.isUltimate()
+                && interaction == ShieldInteraction.NORMAL) {
+            interaction = ShieldInteraction.PENETRATE;
+        }
+
+        ServerPlayer shieldVictim = victim instanceof ServerPlayer player ? player : null;
+        boolean shieldRelevant = basic || isShieldBlockable(source) || spell != null;
+        if (shieldVictim != null && victimProfile.shield > 0 && shieldRelevant) {
             if (now > victimProfile.shieldExpireTick) {
-                victimProfile.shield = 0;
-            } else {
-                double remaining = victimProfile.shield - amount;
-                if (remaining > 0) {
-                    victimProfile.shield = remaining;
+                victimProfile.expireShield(now);
+            } else if (!isBehindShield(shieldVictim, attacker)) {
+                if (interaction == ShieldInteraction.SHATTER) {
+                    victimProfile.breakShield(now);
                     shieldVictim.displayClientMessage(Component.translatable(
-                                    "hud.arcane_clash.shield_hit",
-                                    Integer.toString((int) Math.ceil(remaining)))
-                            .withStyle(ChatFormatting.AQUA), true);
-                    return false;
+                                    "hud.arcane_clash.shield_broken")
+                            .withStyle(ChatFormatting.RED), true);
+                } else {
+                    double shieldDamage = basic
+                            ? CombatTuning.SHIELD_BASIC_DAMAGE
+                            : (victimProfile.shieldColor.matches(tag)
+                            ? CombatTuning.SHIELD_MATCH_DAMAGE
+                            : CombatTuning.SHIELD_MISMATCH_DAMAGE);
+                    double remaining = victimProfile.shield - shieldDamage;
+                    if (remaining > 0.0) {
+                        victimProfile.shield = remaining;
+                        shieldVictim.displayClientMessage(Component.translatable(
+                                        "hud.arcane_clash.shield_hit",
+                                        Integer.toString((int) Math.ceil(remaining)))
+                                .withStyle(ChatFormatting.AQUA), true);
+                        if (interaction != ShieldInteraction.PENETRATE) {
+                            return false;
+                        }
+                    } else {
+                        victimProfile.breakShield(now);
+                        shieldVictim.displayClientMessage(Component.translatable(
+                                        "hud.arcane_clash.shield_broken")
+                                .withStyle(ChatFormatting.RED), true);
+                    }
                 }
-                victimProfile.shield = 0;
-                victimProfile.shieldBreakUntil = now + 600;
-                shieldVictim.displayClientMessage(Component.translatable(
-                                "hud.arcane_clash.shield_broken")
-                        .withStyle(ChatFormatting.RED), true);
             }
         }
 
         if (victim instanceof ServerPlayer serverVictim) {
+            double resilienceCost;
+            int resilienceTier;
+            if (basic) {
+                resilienceCost = CombatTuning.RESILIENCE_BASIC_HIT;
+                resilienceTier = 1;
+            } else if (spell != null && "black_flash".equals(spell.id().getPath())) {
+                resilienceCost = CombatTuning.RESILIENCE_BLACK_FLASH;
+                resilienceTier = 2;
+            } else if (spell != null && Domains.isDomain(spell.id())) {
+                resilienceCost = CombatTuning.RESILIENCE_DOMAIN_TICK;
+                resilienceTier = 1;
+            } else if (spell != null && spell.isUltimate()) {
+                resilienceCost = CombatTuning.RESILIENCE_ULTIMATE_HIT;
+                resilienceTier = 2;
+            } else if (spell != null && spell.tag() == SpellTag.CONTROL) {
+                resilienceCost = CombatTuning.RESILIENCE_HEAVY_HIT;
+                resilienceTier = 2;
+            } else {
+                resilienceCost = CombatTuning.RESILIENCE_LIGHT_HIT;
+                resilienceTier = 1;
+            }
+            applyResilienceHit(serverVictim, victimProfile,
+                    resilienceCost, resilienceTier, now);
             interruptChannelOnDamage(serverVictim);
         }
         spawnMagicHitFlash(victim, source);
@@ -1605,7 +2154,9 @@ public final class MatchManager {
 
         profile.alive = false;
         profile.clearShield();
+        profile.resetResilience();
         channels.remove(player.getUUID());
+        domains.remove(player.getUUID());
         player.setHealth(player.getMaxHealth());
         player.setAbsorptionAmount(0.0F);
         player.removeAllEffects();
@@ -2051,6 +2602,7 @@ public final class MatchManager {
     private void onDisconnect(ServerPlayer player) {
         PlayerProfile profile = participants.remove(player.getUUID());
         channels.remove(player.getUUID());
+        domains.remove(player.getUUID());
         lobbyChoices.remove(player.getUUID());
         if (profile == null) {
             return;

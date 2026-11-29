@@ -34,7 +34,7 @@ public final class ClassCatalog {
                 List.of("lumos", "nox", "apparition", "stupefy"));
         register("severus_snape", Faction.WIZARD, House.SLYTHERIN, ChatFormatting.DARK_GREEN,
                 110, 11.0, "snape_potions", "snape_ultimate",
-                List.of("obstruction", "incarcerous", "stupefy", "protego"));
+                List.of("incendio", "incarcerous", "stupefy", "protego"));
 
         // Death Eaters.
         register("voldemort", Faction.DEATH_EATER, House.NONE, ChatFormatting.DARK_RED,
@@ -50,11 +50,15 @@ public final class ClassCatalog {
                 100, 10.0, "barty_disguise", "barty_ultimate",
                 List.of("crucio", "imperio", "sectumsempra", "bombarda"));
 
-        // Muggles have no active casting or ultimate yet (gear system pending).
+        // Muggle gear (P4): cooldown-only kit, no mana/cursed energy.
         register("jacob_kowalski", Faction.MUGGLE, House.NONE, ChatFormatting.GRAY,
-                0, 0.0, "muggle_intuition", null, List.of());
+                0, 0.0, "muggle_intuition", "jacob_ultimate",
+                List.of("jacob_pistol", "jacob_bread", "jacob_lucky_charm",
+                        "jacob_smoke"));
         register("arthur_weasley", Faction.MUGGLE, House.NONE, ChatFormatting.GOLD,
-                0, 0.0, "artifact_master", null, List.of());
+                0, 0.0, "artifact_master", "arthur_ultimate",
+                List.of("arthur_shock_baton", "arthur_tape", "arthur_car_charge",
+                        "arthur_wrench"));
 
         // Jujutsu Kaisen crossover characters (shared cursed-energy technique pool).
         register("yuji_itadori", Faction.JUJUTSU, House.NONE, ChatFormatting.RED,
@@ -74,9 +78,30 @@ public final class ClassCatalog {
                 List.of("cursed_energy_reinforcement", "cursed_energy_discharge",
                         "simple_domain", "reverse_cursed_technique"));
         register("ryomen_sukuna", Faction.JUJUTSU, House.NONE, ChatFormatting.DARK_RED,
-                130, 13.0, "sukuna_pressure", "sukuna_ultimate",
+                100, 7.0, "sukuna_pressure", "sukuna_ultimate",
                 List.of("cursed_energy_reinforcement", "cursed_energy_discharge",
                         "simple_domain", "reverse_cursed_technique"));
+
+        // P3 jujutsu characters.
+        register("gojo_satoru", Faction.JUJUTSU, House.NONE, ChatFormatting.AQUA,
+                100, 7.0, "gojo_infinity", "gojo_ultimate",
+                List.of("gojo_blue", "gojo_red", "gojo_purple", "simple_domain"));
+        register("megumi_fushiguro", Faction.JUJUTSU, House.NONE, ChatFormatting.DARK_AQUA,
+                100, 7.0, "megumi_shadows", "megumi_ultimate",
+                List.of("megumi_divine_dogs", "megumi_nue", "simple_domain",
+                        "cursed_energy_shield"));
+        register("hanami", Faction.JUJUTSU, House.NONE, ChatFormatting.DARK_GREEN,
+                100, 7.0, "hanami_nature", "hanami_ultimate",
+                List.of("hanami_vines", "hanami_barrier", "hanami_flower_field",
+                        "simple_domain"));
+        register("aoi_todo", Faction.JUJUTSU, House.NONE, ChatFormatting.GOLD,
+                100, 7.0, "todo_partner", "todo_ultimate",
+                List.of("todo_boogie_woogie", "cursed_energy_reinforcement",
+                        "simple_domain", "cursed_energy_shield"));
+        register("dagon", Faction.JUJUTSU, House.NONE, ChatFormatting.BLUE,
+                100, 7.0, "dagon_aquatic", "dagon_ultimate",
+                List.of("dagon_tide", "dagon_water_pressure", "simple_domain",
+                        "cursed_energy_shield"));
     }
 
     private static void register(String id, Faction faction, House house,

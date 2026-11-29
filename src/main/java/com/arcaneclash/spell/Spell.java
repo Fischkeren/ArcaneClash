@@ -41,6 +41,16 @@ public interface Spell {
         return kind() == SpellKind.ULTIMATE;
     }
 
+    /** Primary tag used by the shield color matching rules. */
+    default SpellTag tag() {
+        return SpellTags.tag(id());
+    }
+
+    /** How this spell interacts with an active shield. */
+    default ShieldInteraction shieldInteraction() {
+        return SpellTags.interaction(id());
+    }
+
     /**
      * False for abilities that are shown in the spell pool for reference but
      * can never be equipped in the four skill slots (for example Black Flash).

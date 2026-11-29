@@ -35,6 +35,7 @@
 - 每回合淘汰制，死亡后自动转为观战
 - 开赛时保存并清空背包，整场结算后原样恢复
 - 中文 / 英文语言文件
+- **服务端地图与大厅自定义**：地图范围与大厅出生点保存在 `world/` 下的 JSON 文件中，可用 `/ac map ...` 与 `/ac lobby ...` 管理
 
 ## 环境
 
@@ -371,6 +372,13 @@
 | `/ac arena pos1` / `pos2` | OP | 记录竞技场角点 |
 | `/ac arena spawn red\|blue\|spectator` | OP | 设置出生点 |
 | `/ac arena info` | OP | 查看竞技场配置 |
+| `/ac map list` | OP | 列出 `world/arcane_clash_maps/` 中保存的地图 |
+| `/ac map save <名称>` | OP | 把当前 `pos1`/`pos2` 范围保存为地图 JSON |
+| `/ac map select <名称>` | OP | 应用保存的地图范围 |
+| `/ac map delete <名称>` | OP | 删除地图 JSON |
+| `/ac map info` | OP | 查看当前地图与范围 |
+| `/ac lobby set` | OP | 把当前位置写为大厅出生点 |
+| `/ac lobby info` / `/ac lobby clear` | OP | 查看 / 清除大厅出生点 |
 | `/ac game open` | OP | 开放对局 |
 | `/ac game start` | OP | 开始倒计时 |
 | `/ac game stop` | OP | 强制结束并重置 |
@@ -394,6 +402,7 @@
 | --- | --- | --- |
 | `arenaDimension` | `minecraft:overworld` | 竞技场所在维度 |
 | `arenaMin` / `arenaMax` | 未设置 | 竞技场两个角点 |
+| `activeMap` | 未设置 | 当前选中的地图名，对应 `world/arcane_clash_maps/<名称>.json` |
 | `redSpawn` / `blueSpawn` / `spectatorSpawn` | 未设置 | 出生点 |
 | `teamSize` | `5` | 每队人数 |
 | `countdownSeconds` | `10` | 每回合开赛倒计时 |
@@ -414,6 +423,59 @@
 | `allowSkillsBeforeStart` | `false` | 未开局（大厅 / 等待 / 倒计时）是否允许施法 |
 
 未设置出生点时，会从竞技场角点自动推导红/蓝/观战出生点。
+
+## 服务端地图与大厅
+
+管理员可以把每张地图的范围保存到世界文件夹里，而不是写死在配置中。
+
+### 地图文件
+
+```
+<世界目录>/arcane_clash_maps/<地图名>.json
+```
+
+格式（坐标为世界坐标，`dimension` 可省略，默认 `minecraft:overworld`）：
+
+```json
+{
+  "minx": -50.0,
+  "miny": 60.0,
+  "minz": -50.0,
+  "maxx": 50.0,
+  "maxy": 100.0,
+  "maxz": 50.0,
+  "dimension": "minecraft:overworld"
+}
+```
+
+用法：
+
+1. `/ac arena pos1` 与 `/ac arena pos2` 框出范围；
+2. `/ac map save <名称>` 保存并设为当前地图；
+3. `/ac map select <名称>` 切换地图，范围会写入 `config/arcane_clash.json`；
+4. `/ac map list`、`/ac map delete <名称>`、`/ac map info` 管理地图。
+
+服务器启动时会重新读取 `activeMap` 对应的 JSON 并应用范围；手动使用 `pos1/pos2` 会清除当前地图关联。
+
+### 大厅文件
+
+```
+<世界目录>/arcane_clash_lobby.json
+```
+
+```json
+{
+  "x": 0.0,
+  "y": 100.0,
+  "z": 0.0,
+  "yaw": 0.0,
+  "pitch": 0.0,
+  "dimension": "minecraft:overworld"
+}
+```
+
+- `/ac lobby set` 把当前位置写为大厅出生点；`/ac lobby info`、`/ac lobby clear` 查看或清除。
+- 设置后，对局结束或玩家离开对局时会统一传送到大厅；未设置时仍回到各玩家进入对局前的位置。
 
 ## 代码结构
 
@@ -436,6 +498,10 @@ com.arcaneclash
 ├── net                      施法、菜单、技能配置、战斗状态网络包
 ├── command                  /ac 命令树（含假人命令）
 ├── config                   JSON 配置加载
+├── map
+│   ├── ServerMapStore       world 目录地图/大厅 JSON 读写与切换
+│   ├── MapDefinition        单张地图的 min/max 范围
+│   └── LobbySpawn           对局结束后的大厅出生点
 └── client
     ├── ArcaneClashClient    按键绑定与客户端入口
     ├── ClassMenuScreen      学院/职业分页选择

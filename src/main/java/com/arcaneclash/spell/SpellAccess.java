@@ -33,7 +33,8 @@ public final class SpellAccess {
     public static List<ResourceLocation> learnable(PlayerClass playerClass,
                                                    Collection<ResourceLocation> unlockedBlack,
                                                    Collection<ResourceLocation> unlockedAncient) {
-        return selectableOnly(collect(playerClass, unlockedBlack, unlockedAncient));
+        return selectableOnly(collect(playerClass, unlockedBlack, unlockedAncient),
+                playerClass);
     }
 
     /**
@@ -43,7 +44,8 @@ public final class SpellAccess {
     public static List<ResourceLocation> viewable(PlayerClass playerClass,
                                                   Collection<ResourceLocation> unlockedBlack,
                                                   Collection<ResourceLocation> unlockedAncient) {
-        return collect(playerClass, unlockedBlack, unlockedAncient);
+        return classBoundOnly(collect(playerClass, unlockedBlack, unlockedAncient),
+                playerClass);
     }
 
     private static List<ResourceLocation> collect(PlayerClass playerClass,
@@ -63,18 +65,30 @@ public final class SpellAccess {
                 addAll(result, unlockedBlack);
             }
             case JUJUTSU -> addPool(result, Faction.JUJUTSU);
-            case MUGGLE -> {
-                // No active spell pool.
+            case MUGGLE -> addPool(result, Faction.MUGGLE);
+        }
+        return result;
+    }
+
+    private static List<ResourceLocation> selectableOnly(List<ResourceLocation> spellIds,
+                                                         PlayerClass playerClass) {
+        List<ResourceLocation> result = new ArrayList<>(spellIds.size());
+        for (ResourceLocation id : spellIds) {
+            Spell spell = SpellRegistry.get(id);
+            if (spell != null && spell.selectable()
+                    && spell.canUseClass(playerClass)) {
+                result.add(id);
             }
         }
         return result;
     }
 
-    private static List<ResourceLocation> selectableOnly(List<ResourceLocation> spellIds) {
+    private static List<ResourceLocation> classBoundOnly(List<ResourceLocation> spellIds,
+                                                         PlayerClass playerClass) {
         List<ResourceLocation> result = new ArrayList<>(spellIds.size());
         for (ResourceLocation id : spellIds) {
             Spell spell = SpellRegistry.get(id);
-            if (spell == null || spell.selectable()) {
+            if (spell != null && spell.canUseClass(playerClass)) {
                 result.add(id);
             }
         }

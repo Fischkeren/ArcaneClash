@@ -12,6 +12,7 @@ import com.arcaneclash.entity.vfx.SpellVfxEntity;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.item.AdminItems;
 import com.arcaneclash.item.WandItems;
+import com.arcaneclash.map.ServerMapStore;
 import com.arcaneclash.net.ModNetworking;
 import com.arcaneclash.spell.SpellCatalog;
 import com.arcaneclash.spell.SpellRegistry;
@@ -44,6 +45,7 @@ public final class ArcaneClash implements ModInitializer {
         Passives.init();
         ClassCatalog.init();
         ModNetworking.init();
+        ServerMapStore.init();
         MatchManager.INSTANCE.init();
         ArcaneClashCommands.init();
         VfxDemo.init();

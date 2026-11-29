@@ -10,6 +10,8 @@ import com.arcaneclash.entity.PlayerDummyEntity;
 import com.arcaneclash.entity.vfx.VfxVariant;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.Team;
+import com.arcaneclash.map.LobbySpawn;
+import com.arcaneclash.map.ServerMapStore;
 import com.arcaneclash.net.ModNetworking;
 import com.arcaneclash.net.OpenAdminPayload;
 import com.arcaneclash.spell.SpellVfx;
@@ -19,6 +21,8 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
@@ -32,6 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
 public final class ArcaneClashCommands {
     private ArcaneClashCommands() {
@@ -82,6 +87,26 @@ public final class ArcaneClashCommands {
                                 .then(Commands.literal("spectator")
                                         .executes(ArcaneClashCommands::setSpectatorSpawn)))
                         .then(Commands.literal("info").executes(ArcaneClashCommands::arenaInfo)))
+                .then(Commands.literal("map")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("list").executes(ArcaneClashCommands::mapList))
+                        .then(Commands.literal("info").executes(ArcaneClashCommands::mapInfo))
+                        .then(Commands.literal("save")
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .executes(ArcaneClashCommands::mapSave)))
+                        .then(Commands.literal("select")
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .suggests(ArcaneClashCommands::suggestMaps)
+                                        .executes(ArcaneClashCommands::mapSelect)))
+                        .then(Commands.literal("delete")
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .suggests(ArcaneClashCommands::suggestMaps)
+                                        .executes(ArcaneClashCommands::mapDelete))))
+                .then(Commands.literal("lobby")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("set").executes(ArcaneClashCommands::setLobby))
+                        .then(Commands.literal("info").executes(ArcaneClashCommands::lobbyInfo))
+                        .then(Commands.literal("clear").executes(ArcaneClashCommands::clearLobby)))
                 .then(Commands.literal("game")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("open").executes(ArcaneClashCommands::openGame))
@@ -247,6 +272,8 @@ public final class ArcaneClashCommands {
         double[] position = {player.getX(), player.getY(), player.getZ()};
 
         config.arenaDimension = player.serverLevel().dimension().location().toString();
+        // Manual corners no longer match the selected saved map.
+        config.activeMap = null;
         if (first) {
             config.arenaMin = position;
         } else {
@@ -300,6 +327,138 @@ public final class ArcaneClashCommands {
                 config.arenaDimension,
                 formatPosition(config.arenaMin),
                 formatPosition(config.arenaMax)), false);
+        return 1;
+    }
+
+    private static CompletableFuture<Suggestions> suggestMaps(
+            CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+        for (String name : ServerMapStore.listMapNames(context.getSource().getServer())) {
+            builder.suggest(name);
+        }
+        return builder.buildFuture();
+    }
+
+    private static int mapList(CommandContext<CommandSourceStack> context) {
+        List<String> names = ServerMapStore.listMapNames(context.getSource().getServer());
+        if (names.isEmpty()) {
+            context.getSource().sendSuccess(() -> Component.translatable(
+                    "command.arcane_clash.map_list_empty"), false);
+            return 1;
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.map_list",
+                Integer.toString(names.size()),
+                String.join(", ", names)), false);
+        return 1;
+    }
+
+    private static int mapSave(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        ArcaneClashConfig config = ConfigManager.get();
+        if (config.arenaMin == null || config.arenaMax == null) {
+            context.getSource().sendFailure(Component.translatable(
+                    "command.arcane_clash.map_arena_missing"));
+            return 0;
+        }
+
+        String rawName = StringArgumentType.getString(context, "name");
+        String name = ServerMapStore.sanitizeName(rawName);
+        boolean saved = name != null && ServerMapStore.saveMap(
+                context.getSource().getServer(), name,
+                config.arenaMin, config.arenaMax, config.arenaDimension);
+        if (!saved) {
+            context.getSource().sendFailure(Component.translatable(
+                    "command.arcane_clash.map_save_failed", rawName));
+            return 0;
+        }
+
+        config.activeMap = name;
+        ConfigManager.save();
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.map_saved", name), true);
+        return 1;
+    }
+
+    private static int mapSelect(CommandContext<CommandSourceStack> context) {
+        String rawName = StringArgumentType.getString(context, "name");
+        String name = ServerMapStore.sanitizeName(rawName);
+        if (name == null || !ServerMapStore.selectMap(context.getSource().getServer(), name)) {
+            context.getSource().sendFailure(Component.translatable(
+                    "command.arcane_clash.map_missing", rawName));
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.map_selected", name), true);
+        return 1;
+    }
+
+    private static int mapDelete(CommandContext<CommandSourceStack> context) {
+        String rawName = StringArgumentType.getString(context, "name");
+        String name = ServerMapStore.sanitizeName(rawName);
+        if (name == null || !ServerMapStore.deleteMap(context.getSource().getServer(), name)) {
+            context.getSource().sendFailure(Component.translatable(
+                    "command.arcane_clash.map_missing", rawName));
+            return 0;
+        }
+
+        ArcaneClashConfig config = ConfigManager.get();
+        if (name.equals(ServerMapStore.sanitizeName(config.activeMap))) {
+            config.activeMap = null;
+            ConfigManager.save();
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.map_deleted", name), true);
+        return 1;
+    }
+
+    private static int mapInfo(CommandContext<CommandSourceStack> context) {
+        ArcaneClashConfig config = ConfigManager.get();
+        String active = config.activeMap == null || config.activeMap.isBlank()
+                ? "-"
+                : config.activeMap;
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.map_info",
+                active,
+                config.arenaDimension,
+                formatPosition(config.arenaMin),
+                formatPosition(config.arenaMax)), false);
+        return 1;
+    }
+
+    private static int setLobby(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        if (!ServerMapStore.saveLobby(context.getSource().getServer(), player)) {
+            context.getSource().sendFailure(Component.translatable(
+                    "command.arcane_clash.lobby_save_failed"));
+            return 0;
+        }
+
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.lobby_set",
+                formatPosition(new double[]{player.getX(), player.getY(), player.getZ()}),
+                player.serverLevel().dimension().location().toString()), true);
+        return 1;
+    }
+
+    private static int lobbyInfo(CommandContext<CommandSourceStack> context) {
+        LobbySpawn spawn = ServerMapStore.lobby();
+        if (spawn == null) {
+            context.getSource().sendSuccess(() -> Component.translatable(
+                    "command.arcane_clash.lobby_none"), false);
+            return 1;
+        }
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.lobby_info",
+                formatPosition(new double[]{spawn.x, spawn.y, spawn.z}),
+                spawn.dimension), false);
+        return 1;
+    }
+
+    private static int clearLobby(CommandContext<CommandSourceStack> context) {
+        ServerMapStore.clearLobby(context.getSource().getServer());
+        context.getSource().sendSuccess(() -> Component.translatable(
+                "command.arcane_clash.lobby_cleared"), true);
         return 1;
     }
 

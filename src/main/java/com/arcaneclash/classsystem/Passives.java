@@ -39,15 +39,21 @@ public final class Passives {
         register("lucius_dueling_reflex", MobEffects.DAMAGE_RESISTANCE, 0);
         register("barty_disguise", MobEffects.MOVEMENT_SPEED, 0);
         register("muggle_intuition", MobEffects.DAMAGE_RESISTANCE, 0);
-        register("artifact_master", MobEffects.DIG_SPEED, 0);
+        register("artifact_master", MobEffects.MOVEMENT_SPEED, 0);
         register("yuji_fist", MobEffects.DAMAGE_BOOST, 0);
         register("nobara_resonance", MobEffects.DAMAGE_BOOST, 0);
         register("nanami_ratio", MobEffects.DAMAGE_BOOST, 0);
         register("mahito_soul", MobEffects.MOVEMENT_SPEED, 0);
         register("sukuna_pressure", MobEffects.DAMAGE_BOOST, 0);
+        register("megumi_shadows", MobEffects.DAMAGE_RESISTANCE, 0);
+        register("hanami_nature", MobEffects.REGENERATION, 0);
+        register("todo_partner", MobEffects.MOVEMENT_SPEED, 0);
+        register("dagon_aquatic", MobEffects.WATER_BREATHING, 0);
 
         PassiveRegistry.register(new PatronusResonancePassive(
                 ArcaneClash.id("harry_patronus_resonance")));
+        PassiveRegistry.register(new GojoInfinityPassive(
+                ArcaneClash.id("gojo_infinity")));
     }
 
     private static void register(String path, Holder<MobEffect> effect, int amplifier) {
@@ -81,6 +87,18 @@ public final class Passives {
         @Override
         public double deathCurseDamageMultiplier(PlayerProfile profile) {
             return 0.7;
+        }
+    }
+
+    /**
+     * Gojo's Infinity flag. The actual control cancellation and overload
+     * window live in MatchManager#tryGojoInfinity because they need combat
+     * timing information.
+     */
+    private record GojoInfinityPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+            profile.infinityPassive = true;
         }
     }
 }

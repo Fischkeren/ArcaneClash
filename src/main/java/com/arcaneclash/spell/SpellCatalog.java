@@ -3,9 +3,11 @@ package com.arcaneclash.spell;
 import com.arcaneclash.ArcaneClash;
 import com.arcaneclash.classsystem.PlayerClass;
 import com.arcaneclash.entity.PlayerDummyEntity;
+import com.arcaneclash.game.CombatTuning;
 import com.arcaneclash.game.Faction;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.PlayerProfile;
+import com.arcaneclash.game.ShieldColor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -48,81 +50,148 @@ public final class SpellCatalog {
         }
         initialized = true;
 
-        register("stupefy", 30, 160, SpellCatalog::castStupefy);
-        register("expelliarmus", 20, 120, SpellCatalog::castExpelliarmus);
+        register("stupefy", 30, 280, SpellCatalog::castStupefy);
+        register("expelliarmus", 20, 200, SpellCatalog::castExpelliarmus);
 
         register("episkey", 35, 200, SpellCatalog::castEpiskey);
-        register("protego", 25, 240, SpellCatalog::castProtego);
+        register("protego", 25, 280, SpellCatalog::castProtego);
 
         register("incarcerous", 30, 240, SpellCatalog::castIncarcerous);
-        register("incendio", 40, 280, SpellCatalog::castIncendio);
+        register("incendio", 40, 180, SpellCatalog::castIncendio);
 
         register("apparition", 30, 300, SpellCatalog::castApparition);
-        register("petrificus", 30, 280, SpellCatalog::castPetrificus);
+        register("petrificus", 30, 360, SpellCatalog::castPetrificus);
 
         // Additional wizard universal spells.
         register("lumos", 10, 100, SpellCatalog::castLumos);
         register("nox", 20, 200, SpellCatalog::castNox);
-        register("leviosa", 25, 240, SpellCatalog::castLeviosa);
-        registerChanneled("reparo", 35, 300, 40, SpellCatalog::castReparo);
-        register("alohomora", 10, 200, SpellCatalog::castAlohomora);
+        register("leviosa", 25, 200, SpellCatalog::castLeviosa);
+        register("alohomora", 10, 120, SpellCatalog::castAlohomora);
         register("finite_incantatem", 25, 400, SpellCatalog::castFiniteIncantatem);
-        register("obstruction", 30, 300, SpellCatalog::castObstruction);
+        register("rennervate", 30, 300, SpellCatalog::castRennervate);
+        register("tarantallegra", 20, 180, SpellCatalog::castTarantallegra);
+        register("reducto", 30, 260, SpellCatalog::castReducto);
+        register("diffindo", 30, 240, SpellCatalog::castDiffindo);
+        register("disillusionment", 30, 320, SpellCatalog::castDisillusionment);
+        register("obliviate", 40, 440, SpellCatalog::castObliviate);
 
         // Death Eater black curses.
         SpellRegistry.register(new CrucioSpell());
-        register("imperio", 50, 600, SpellCatalog::castImperio);
-        register("sectumsempra", 30, 200, SpellCatalog::castSectumsempra);
+        register("imperio", 50, 480, SpellCatalog::castImperio);
+        register("sectumsempra", 30, 420, SpellCatalog::castSectumsempra);
         register("dark_mark", 20, 300, SpellCatalog::castDarkMark);
-        register("bombarda", 40, 240, SpellCatalog::castBombarda);
+        register("bombarda", 40, 520, SpellCatalog::castBombarda);
         SpellRegistry.register(new AvadaKedavraSpell());
 
         // Placeholder house + Death Eater ultimates.
-        registerUltimate("gryffindor_ultimate", 50, 600, 40, 8,
+        registerUltimate("gryffindor_ultimate", 50, 2400, 40, 8,
                 SpellCatalog::castGryffindorUltimate);
-        registerUltimate("slytherin_ultimate", 50, 600, 40, 8,
+        registerUltimate("slytherin_ultimate", 50, 2600, 40, 8,
                 SpellCatalog::castSlytherinUltimate);
-        registerUltimate("ravenclaw_ultimate", 50, 620, 50, 10,
+        registerUltimate("ravenclaw_ultimate", 50, 2600, 50, 10,
                 SpellCatalog::castRavenclawUltimate);
-        registerUltimate("hufflepuff_ultimate", 50, 620, 45, 10,
+        registerUltimate("hufflepuff_ultimate", 50, 2600, 45, 10,
                 SpellCatalog::castHufflepuffUltimate);
-        registerUltimate("voldemort_ultimate", 60, 700, 40, 8,
+        registerUltimate("voldemort_ultimate", 60, 3000, 40, 8,
                 SpellCatalog::castVoldemortUltimate);
-        registerUltimate("bellatrix_ultimate", 50, 650, 40, 8,
+        registerUltimate("bellatrix_ultimate", 50, 2600, 40, 8,
                 SpellCatalog::castBellatrixUltimate);
-        registerUltimate("expecto_patronum", 55, 700, 40, 8,
+        registerUltimate("expecto_patronum", 55, 2800, 40, 8,
                 SpellCatalog::castExpectoPatronum);
-        registerUltimate("cedric_ultimate", 55, 650, 40, 8,
+        registerUltimate("cedric_ultimate", 55, 2600, 40, 8,
                 SpellCatalog::castCedricUltimate);
-        registerUltimate("luna_ultimate", 55, 650, 40, 10,
+        registerUltimate("luna_ultimate", 55, 2600, 40, 10,
                 SpellCatalog::castLunaUltimate);
-        registerUltimate("snape_ultimate", 55, 650, 40, 8,
+        registerUltimate("snape_ultimate", 55, 2600, 40, 8,
                 SpellCatalog::castSnapeUltimate);
-        registerUltimate("bellatrix_barrage", 55, 650, 40, 12,
+        registerUltimate("bellatrix_barrage", 55, 2600, 40, 12,
                 SpellCatalog::castBellatrixBarrage);
-        registerUltimate("lucius_ultimate", 55, 650, 40, 8,
+        registerUltimate("lucius_ultimate", 55, 2600, 40, 8,
                 SpellCatalog::castLuciusUltimate);
-        registerUltimate("barty_ultimate", 55, 650, 40, 10,
+        registerUltimate("barty_ultimate", 55, 2600, 40, 10,
                 SpellCatalog::castBartyUltimate);
-        registerUltimate("yuji_ultimate", 50, 600, 40, 6,
+        registerUltimate("yuji_ultimate", 50, 3000, 40, 6,
                 SpellCatalog::castYujiUltimate);
-        registerUltimate("nobara_ultimate", 50, 650, 40, 10,
+        registerUltimate("nobara_ultimate", 50, 3000, 40, 10,
                 SpellCatalog::castNobaraUltimate);
-        registerUltimate("nanami_ultimate", 50, 650, 40, 8,
+        registerUltimate("nanami_ultimate", 50, 2600, 40, 8,
                 SpellCatalog::castNanamiUltimate);
-        registerUltimate("mahito_ultimate", 50, 700, 40, 8,
+        registerUltimate("mahito_ultimate", 50, 3600, 40, 8,
                 SpellCatalog::castMahitoUltimate);
-        registerUltimate("sukuna_ultimate", 60, 4800, 40, 12,
+        registerUltimate("sukuna_ultimate", 60, 3600, 40, 12,
                 SpellCatalog::castSukunaUltimate);
 
         // Jujutsu universal technique pool (characters are added later).
-        register("cursed_energy_reinforcement", 20, 300,
+        register("cursed_energy_reinforcement", 20, 140,
                 SpellCatalog::castCursedEnergyReinforcement);
+        register("cursed_energy_shield", 20, 280,
+                SpellCatalog::castCursedEnergyShield);
         register("cursed_energy_discharge", 8, 40,
                 SpellCatalog::castCursedEnergyDischarge);
         register("reverse_cursed_technique", 40, 400,
                 SpellCatalog::castReverseCursedTechnique);
         register("simple_domain", 30, 400, SpellCatalog::castSimpleDomain);
+
+        // Character-bound jujutsu techniques (P3).
+        registerClass("gojo_blue", 25, 200, "gojo_satoru",
+                SpellCatalog::castGojoBlue);
+        registerClass("gojo_red", 25, 240, "gojo_satoru",
+                SpellCatalog::castGojoRed);
+        registerClass("gojo_purple", 40, 360, "gojo_satoru",
+                SpellCatalog::castGojoPurple);
+        registerClassUltimate("gojo_ultimate", 60, 3600, 40, 12,
+                "gojo_satoru", SpellCatalog::castGojoUltimate);
+
+        registerClass("megumi_divine_dogs", 25, 240, "megumi_fushiguro",
+                SpellCatalog::castMegumiDivineDogs);
+        registerClass("megumi_nue", 20, 200, "megumi_fushiguro",
+                SpellCatalog::castMegumiNue);
+        registerClassUltimate("megumi_ultimate", 55, 3600, 40, 12,
+                "megumi_fushiguro", SpellCatalog::castMegumiUltimate);
+
+        registerClass("hanami_vines", 20, 180, "hanami",
+                SpellCatalog::castHanamiVines);
+        registerClass("hanami_barrier", 25, 280, "hanami",
+                SpellCatalog::castHanamiBarrier);
+        registerClass("hanami_flower_field", 35, 320, "hanami",
+                SpellCatalog::castHanamiFlowerField);
+        registerClassUltimate("hanami_ultimate", 55, 3600, 40, 10,
+                "hanami", SpellCatalog::castHanamiUltimate);
+
+        registerClass("todo_boogie_woogie", 20, 180, "aoi_todo",
+                SpellCatalog::castTodoBoogieWoogie);
+        registerClassUltimate("todo_ultimate", 50, 2600, 40, 8,
+                "aoi_todo", SpellCatalog::castTodoUltimate);
+
+        registerClass("dagon_tide", 25, 200, "dagon",
+                SpellCatalog::castDagonTide);
+        registerClass("dagon_water_pressure", 30, 320, "dagon",
+                SpellCatalog::castDagonWaterPressure);
+        registerClassUltimate("dagon_ultimate", 55, 3600, 40, 10,
+                "dagon", SpellCatalog::castDagonUltimate);
+
+        // Muggle gear (P4): no resource, cooldown-only.
+        registerClass("jacob_pistol", 0, 120, "jacob_kowalski",
+                SpellCatalog::castJacobPistol);
+        registerClass("jacob_bread", 0, 200, "jacob_kowalski",
+                SpellCatalog::castJacobBread);
+        registerClass("jacob_lucky_charm", 0, 240, "jacob_kowalski",
+                SpellCatalog::castJacobLuckyCharm);
+        registerClass("jacob_smoke", 0, 280, "jacob_kowalski",
+                SpellCatalog::castJacobSmoke);
+        registerClassUltimate("jacob_ultimate", 0, 2400, 40, 8,
+                "jacob_kowalski", SpellCatalog::castJacobUltimate);
+
+        registerClass("arthur_shock_baton", 0, 200, "arthur_weasley",
+                SpellCatalog::castArthurShockBaton);
+        registerClass("arthur_tape", 0, 280, "arthur_weasley",
+                SpellCatalog::castArthurTape);
+        registerClass("arthur_car_charge", 0, 240, "arthur_weasley",
+                SpellCatalog::castArthurCarCharge);
+        registerClass("arthur_wrench", 0, 260, "arthur_weasley",
+                SpellCatalog::castArthurWrench);
+        registerClassUltimate("arthur_ultimate", 0, 2600, 40, 8,
+                "arthur_weasley", SpellCatalog::castArthurUltimate);
 
         // Passive reference entry: shown in the jujutsu pool but never equippable.
         SpellRegistry.register(new BlackFlashSpell());
@@ -139,10 +208,14 @@ public final class SpellCatalog {
                 ArcaneClash.id("lumos"),
                 ArcaneClash.id("nox"),
                 ArcaneClash.id("leviosa"),
-                ArcaneClash.id("reparo"),
                 ArcaneClash.id("alohomora"),
                 ArcaneClash.id("finite_incantatem"),
-                ArcaneClash.id("obstruction")
+                ArcaneClash.id("rennervate"),
+                ArcaneClash.id("tarantallegra"),
+                ArcaneClash.id("reducto"),
+                ArcaneClash.id("diffindo"),
+                ArcaneClash.id("disillusionment"),
+                ArcaneClash.id("obliviate")
         )));
         SpellPoolRegistry.register(new SpellPool(ArcaneClash.id("death_eater"),
                 Faction.DEATH_EATER, List.of(
@@ -155,10 +228,33 @@ public final class SpellCatalog {
         SpellPoolRegistry.register(new SpellPool(ArcaneClash.id("jujutsu"),
                 Faction.JUJUTSU, List.of(
                 ArcaneClash.id("cursed_energy_reinforcement"),
+                ArcaneClash.id("cursed_energy_shield"),
                 ArcaneClash.id("cursed_energy_discharge"),
                 ArcaneClash.id("reverse_cursed_technique"),
                 ArcaneClash.id("simple_domain"),
-                ArcaneClash.id("black_flash")
+                ArcaneClash.id("black_flash"),
+                ArcaneClash.id("gojo_blue"),
+                ArcaneClash.id("gojo_red"),
+                ArcaneClash.id("gojo_purple"),
+                ArcaneClash.id("megumi_divine_dogs"),
+                ArcaneClash.id("megumi_nue"),
+                ArcaneClash.id("hanami_vines"),
+                ArcaneClash.id("hanami_barrier"),
+                ArcaneClash.id("hanami_flower_field"),
+                ArcaneClash.id("todo_boogie_woogie"),
+                ArcaneClash.id("dagon_tide"),
+                ArcaneClash.id("dagon_water_pressure")
+        )));
+        SpellPoolRegistry.register(new SpellPool(ArcaneClash.id("muggle"),
+                Faction.MUGGLE, List.of(
+                ArcaneClash.id("jacob_pistol"),
+                ArcaneClash.id("jacob_bread"),
+                ArcaneClash.id("jacob_lucky_charm"),
+                ArcaneClash.id("jacob_smoke"),
+                ArcaneClash.id("arthur_shock_baton"),
+                ArcaneClash.id("arthur_tape"),
+                ArcaneClash.id("arthur_car_charge"),
+                ArcaneClash.id("arthur_wrench")
         )));
 
         // Ancient magic is a separate school that wizards can unlock during a
@@ -167,6 +263,9 @@ public final class SpellCatalog {
         // are added here.
         SpellPoolRegistry.registerExtra(new SpellPool(ArcaneClash.id("ancient"),
                 Faction.WIZARD, List.of()));
+
+        SpellTags.init();
+        Domains.init();
     }
 
     private static void register(String path, int manaCost, int cooldownTicks, SpellEffect effect) {
@@ -187,6 +286,25 @@ public final class SpellCatalog {
         ResourceLocation id = ArcaneClash.id(path);
         SpellRegistry.register(new SimpleSpell(id, manaCost, cooldownTicks,
                 SpellKind.ULTIMATE, channelTicks, false, radius, false, effect));
+    }
+
+    /** Registers a regular spell that only one class can equip. */
+    private static void registerClass(String path, int manaCost, int cooldownTicks,
+                                      String classPath, SpellEffect effect) {
+        SimpleSpell spell = new SimpleSpell(ArcaneClash.id(path), manaCost,
+                cooldownTicks, SpellKind.REGULAR, 0, false, 0, false, effect);
+        SpellRegistry.register(new ClassBoundSpell(spell, classPath));
+    }
+
+    /** Registers a class-bound ultimate (domain or otherwise). */
+    private static void registerClassUltimate(String path, int manaCost,
+                                              int cooldownTicks, int channelTicks,
+                                              int radius, String classPath,
+                                              SpellEffect effect) {
+        SimpleSpell spell = new SimpleSpell(ArcaneClash.id(path), manaCost,
+                cooldownTicks, SpellKind.ULTIMATE, channelTicks, false, radius,
+                false, effect);
+        SpellRegistry.register(new ClassBoundSpell(spell, classPath));
     }
 
     // ------------------------------------------------------------------
@@ -277,19 +395,42 @@ public final class SpellCatalog {
     }
 
     private static void castProtego(ServerPlayer caster, PlayerProfile profile) {
+        openShield(caster, profile);
+    }
+
+    private static void castCursedEnergyShield(ServerPlayer caster, PlayerProfile profile) {
+        openShield(caster, profile);
+    }
+
+    /** Shared V1.1 shield activation for Protego and the jujutsu shield. */
+    private static void openShield(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
         long now = level.getGameTime();
-        if (now < profile.shieldBreakUntil) {
+        if (profile.shield > 0 && now > profile.shieldExpireTick) {
+            profile.expireShield(now);
+        }
+        if (!profile.canOpenShield(now)) {
+            long remaining = Math.max(profile.shieldCooldownUntil,
+                    profile.shieldBreakUntil) - now;
             caster.displayClientMessage(Component.translatable(
-                    "spell.arcane_clash.protego.broken",
-                    String.format(java.util.Locale.ROOT, "%.1f",
-                            (profile.shieldBreakUntil - now) / 20.0)), true);
+                            "spell.arcane_clash.protego.cooldown",
+                            String.format(java.util.Locale.ROOT, "%.1f",
+                                    Math.max(0L, remaining) / 20.0))
+                    .withStyle(ChatFormatting.RED), true);
             return;
         }
-        profile.shield = 10.0;
-        profile.shieldExpireTick = now + 200;
+
+        if (profile.hasShield(now)) {
+            profile.refreshShield(now);
+        } else {
+            profile.openShield(now, ShieldColor.random(caster.getRandom()));
+        }
+
         caster.setAbsorptionAmount(0.0F);
-        SpellVfx.shield(caster, SpellVfx.GOLD, 32);
+        int color = profile.shieldColor == ShieldColor.RED
+                ? SpellVfx.CRIMSON
+                : SpellVfx.GOLD;
+        SpellVfx.shield(caster, color, 41);
 
         for (int i = 0; i < 28; i++) {
             double angle = i * Math.PI * 2.0 / 28.0;
@@ -662,52 +803,29 @@ public final class SpellCatalog {
                 SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.4F, 0.7F);
     }
 
-    private static final int MASTER_BLACK_FLASH_HITS = 8;
-    private static final float MASTER_BLACK_FLASH_CHANCE = 0.25F;
-    /** Master of Black Flash can only trigger once per 60 seconds. */
-    private static final int MASTER_BLACK_FLASH_COOLDOWN_TICKS = 1200;
-
     /**
-     * Yuji's ultimate is a buff: the next melee attack is guaranteed Black
-     * Flash. A 25% roll can trigger "Master of Black Flash" (only when its
-     * own cooldown is ready), extending that to the next eight melee attacks.
+     * Yuji's ultimate grants three guaranteed Black Flash charges. The
+     * ultimate enters cooldown only after the last charge is consumed.
      */
     private static void castYujiUltimate(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
-        long now = level.getGameTime();
-        boolean master = now >= profile.masterBlackFlashCooldownUntil
-                && caster.getRandom().nextFloat() < MASTER_BLACK_FLASH_CHANCE;
-        profile.blackFlashCharges = master ? MASTER_BLACK_FLASH_HITS : 1;
-
-        if (master) {
-            profile.masterBlackFlashCooldownUntil =
-                    now + MASTER_BLACK_FLASH_COOLDOWN_TICKS;
-            if (caster.getServer() != null) {
-                caster.getServer().getPlayerList().broadcastSystemMessage(
-                        Component.translatable("game.arcane_clash.master_of_black_flash",
-                                caster.getName()).withStyle(ChatFormatting.GOLD), false);
-            }
-        }
+        profile.blackFlashCharges = CombatTuning.BLACK_FLASH_ULT_CHARGES;
 
         Vec3 base = caster.position();
-        SpellVfx.aura(caster, SpellVfx.CRIMSON, master ? 34 : 26);
-        SpellVfx.ring(level, caster.position(), master ? 4.0 : 3.0, SpellVfx.CRIMSON, 24);
-        if (master) {
-            SpellVfx.pillar(level, caster.position(), 1.4, 4.5, SpellVfx.SOUL, 30);
-        }
+        SpellVfx.aura(caster, SpellVfx.CRIMSON, 34);
+        SpellVfx.ring(level, caster.position(), 4.0, SpellVfx.CRIMSON, 24);
+        SpellVfx.pillar(level, caster.position(), 1.4, 4.5, SpellVfx.SOUL, 30);
         level.sendParticles(new DustParticleOptions(
                         new Vector3f(0.55F, 0.02F, 0.03F), 1.6F),
                 base.x, base.y + 1.0, base.z,
-                master ? 60 : 32, 0.7, 0.9, 0.7, 0.12);
-        spawnRing(level, caster, master ? 6.0 : 4.0, ParticleTypes.ELECTRIC_SPARK);
-        if (master) {
-            for (int i = 0; i < 16; i++) {
-                double angle = Math.PI * 2.0 * i / 16.0;
-                level.sendParticles(ParticleTypes.END_ROD,
-                        caster.getX() + Math.cos(angle) * 2.2, caster.getY() + 1.0,
-                        caster.getZ() + Math.sin(angle) * 2.2,
-                        1, 0.0, 0.08, 0.0, 0.0);
-            }
+                60, 0.7, 0.9, 0.7, 0.12);
+        spawnRing(level, caster, 6.0, ParticleTypes.ELECTRIC_SPARK);
+        for (int i = 0; i < 16; i++) {
+            double angle = Math.PI * 2.0 * i / 16.0;
+            level.sendParticles(ParticleTypes.END_ROD,
+                    caster.getX() + Math.cos(angle) * 2.2, caster.getY() + 1.0,
+                    caster.getZ() + Math.sin(angle) * 2.2,
+                    1, 0.0, 0.08, 0.0, 0.0);
         }
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.6F, 0.5F);
@@ -752,51 +870,458 @@ public final class SpellCatalog {
                 SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.4F, 0.7F);
     }
 
+    // ------------------------------------------------------------------
+    // P3 jujutsu characters
+    // ------------------------------------------------------------------
+
+    private static void castGojoBlue(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 18.0);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 18.0);
+        SpellVfx.impact(level, center, 2.6, SpellVfx.HOLY, 14);
+        SpellVfx.ring(level, center, 3.4, SpellVfx.HOLY, 22);
+        for (LivingEntity enemy : enemiesAround(caster, center, 4.5)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 4.0F);
+            Vec3 pull = center.subtract(enemy.position());
+            if (pull.lengthSqr() > 0.01) {
+                pull = pull.normalize().scale(0.9);
+                enemy.push(pull.x, 0.25, pull.z);
+            }
+        }
+        level.sendParticles(ParticleTypes.END_ROD,
+                center.x, center.y, center.z, 32, 0.6, 0.6, 0.6, 0.04);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.0F, 1.4F);
+    }
+
+    private static void castGojoRed(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 18.0);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 18.0);
+        SpellVfx.impact(level, center, 2.8, SpellVfx.CRIMSON, 15);
+        SpellVfx.ring(level, center, 3.8, SpellVfx.CRIMSON, 24);
+        for (LivingEntity enemy : enemiesAround(caster, center, 4.8)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+            Vec3 away = enemy.position().subtract(center);
+            if (away.lengthSqr() > 0.01) {
+                away = away.normalize().scale(1.15);
+                enemy.push(away.x, 0.3, away.z);
+            }
+        }
+        level.sendParticles(ParticleTypes.CRIT,
+                center.x, center.y, center.z, 30, 0.6, 0.6, 0.6, 0.12);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.1F, 0.8F);
+    }
+
+    private static void castGojoPurple(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 24.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 24.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end,
+                ParticleTypes.SOUL_FIRE_FLAME, 36);
+        SpellVfx.beam(caster, end, SpellVfx.VIOLET);
+        SpellVfx.impact(level, end, 3.0, SpellVfx.VIOLET, 18);
+        SpellVfx.ring(level, end, 3.6, SpellVfx.VIOLET, 26);
+        for (LivingEntity enemy : enemiesAround(caster, end, 3.8)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 10.0F);
+        }
+        level.playSound(null, end.x, end.y, end.z,
+                SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.5F, 0.5F);
+    }
+
+    private static void castGojoUltimate(ServerPlayer caster, PlayerProfile profile) {
+        SpellVfx.aura(caster, SpellVfx.HOLY, 38);
+        MatchManager.INSTANCE.startDomain(caster, profile,
+                ArcaneClash.id("gojo_ultimate"));
+    }
+
+    private static void castMegumiDivineDogs(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 14.0);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 14.0);
+        SpellVfx.impact(level, center, 2.4, SpellVfx.SHADOW, 14);
+        SpellVfx.ring(level, center, 3.2, SpellVfx.SHADOW, 22);
+        for (LivingEntity enemy : enemiesAround(caster, center, 3.6)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 5.0F);
+            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    40, 1, false, false, true));
+        }
+        level.sendParticles(ParticleTypes.SMOKE,
+                center.x, center.y, center.z, 34, 0.6, 0.4, 0.6, 0.03);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.WOLF_HOWL, SoundSource.PLAYERS, 1.0F, 1.0F);
+    }
+
+    private static void castMegumiNue(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 20.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 20.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end,
+                ParticleTypes.ELECTRIC_SPARK, 28);
+        SpellVfx.beam(caster, end, SpellVfx.CYAN);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        target.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                40, 1, false, false, true));
+        SpellVfx.impact(level, end, 1.2, SpellVfx.CYAN, 14);
+        level.playSound(null, end.x, end.y, end.z,
+                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.6F, 1.6F);
+    }
+
+    private static void castMegumiUltimate(ServerPlayer caster, PlayerProfile profile) {
+        SpellVfx.aura(caster, SpellVfx.SHADOW, 36);
+        MatchManager.INSTANCE.startDomain(caster, profile,
+                ArcaneClash.id("megumi_ultimate"));
+    }
+
+    private static void castHanamiVines(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 16.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 16.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end,
+                ParticleTypes.SPORE_BLOSSOM_AIR, 24);
+        SpellVfx.beam(caster, end, SpellVfx.GREEN);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        target.hurt(level.damageSources().indirectMagic(caster, caster), 2.0F);
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                40, 4, false, false, true));
+        target.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN,
+                40, 1, false, false, true));
+        SpellVfx.impact(level, end, 1.2, SpellVfx.GREEN, 14);
+        level.playSound(null, end.x, end.y, end.z,
+                SoundEvents.GRASS_BREAK, SoundSource.PLAYERS, 1.2F, 0.8F);
+    }
+
+    private static void castHanamiBarrier(ServerPlayer caster, PlayerProfile profile) {
+        openShield(caster, profile);
+        SpellVfx.aura(caster, SpellVfx.GREEN, 30);
+        SpellVfx.ring(caster.serverLevel(), caster.position(), 2.0,
+                SpellVfx.GREEN, 20);
+    }
+
+    private static void castHanamiFlowerField(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        Vec3 center = caster.position();
+        SpellVfx.ring(level, center, 6.0, SpellVfx.POISON, 26);
+        SpellVfx.domain(level, center, 6.0, SpellVfx.POISON, 36);
+        for (LivingEntity enemy : enemiesAround(caster, center, 6.0)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 2.0F);
+            enemy.addEffect(new MobEffectInstance(MobEffects.POISON,
+                    60, 0, false, false, true));
+            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    40, 1, false, false, true));
+        }
+        level.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR,
+                center.x, center.y + 0.5, center.z, 60, 2.0, 0.4, 2.0, 0.02);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.GRASS_BREAK, SoundSource.PLAYERS, 1.4F, 0.6F);
+    }
+
+    private static void castHanamiUltimate(ServerPlayer caster, PlayerProfile profile) {
+        SpellVfx.aura(caster, SpellVfx.POISON, 36);
+        MatchManager.INSTANCE.startDomain(caster, profile,
+                ArcaneClash.id("hanami_ultimate"));
+    }
+
+    private static void castTodoBoogieWoogie(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        for (LivingEntity enemy : enemiesInRadius(caster, 14.0)) {
+            if (enemy instanceof ServerPlayer target) {
+                Vec3 casterPos = caster.position();
+                Vec3 targetPos = target.position();
+                caster.teleportTo(level, targetPos.x, targetPos.y, targetPos.z,
+                        caster.getYRot(), caster.getXRot());
+                target.teleportTo(level, casterPos.x, casterPos.y, casterPos.z,
+                        target.getYRot(), target.getXRot());
+                target.addEffect(new MobEffectInstance(MobEffects.CONFUSION,
+                        40, 0, false, false, true));
+                SpellVfx.ring(level, caster.position(), 1.4, SpellVfx.GOLD, 18);
+                SpellVfx.ring(level, target.position(), 1.4, SpellVfx.GOLD, 18);
+                level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                        SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.4F);
+                return;
+            }
+        }
+        caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                60, 1, false, false, true));
+        SpellVfx.aura(caster, SpellVfx.GOLD, 24);
+    }
+
+    private static void castTodoUltimate(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        for (LivingEntity enemy : enemiesInRadius(caster, 20.0)) {
+            if (enemy instanceof ServerPlayer target) {
+                Vec3 casterPos = caster.position();
+                Vec3 targetPos = target.position();
+                caster.teleportTo(level, targetPos.x, targetPos.y, targetPos.z,
+                        caster.getYRot(), caster.getXRot());
+                target.teleportTo(level, casterPos.x, casterPos.y, casterPos.z,
+                        target.getYRot(), target.getXRot());
+                target.hurt(level.damageSources().indirectMagic(caster, caster), 4.0F);
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                        60, 2, false, false, true));
+                target.addEffect(new MobEffectInstance(MobEffects.CONFUSION,
+                        60, 0, false, false, true));
+                SpellVfx.ring(level, caster.position(), 2.0, SpellVfx.GOLD, 24);
+                SpellVfx.ring(level, target.position(), 2.0, SpellVfx.GOLD, 24);
+                level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                        SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.4F, 0.7F);
+                return;
+            }
+        }
+        SpellVfx.aura(caster, SpellVfx.GOLD, 28);
+    }
+
+    private static void castDagonTide(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 18.0);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 18.0);
+        SpellVfx.impact(level, center, 3.2, SpellVfx.WATER, 15);
+        SpellVfx.ring(level, center, 4.6, SpellVfx.WATER, 24);
+        for (LivingEntity enemy : enemiesAround(caster, center, 4.8)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 4.0F);
+            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    60, 2, false, false, true));
+        }
+        level.sendParticles(ParticleTypes.SPLASH,
+                center.x, center.y + 0.5, center.z, 50, 1.2, 0.4, 1.2, 0.1);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 1.2F, 0.8F);
+    }
+
+    private static void castDagonWaterPressure(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 16.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 16.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end,
+                ParticleTypes.SPLASH, 30);
+        SpellVfx.beam(caster, end, SpellVfx.WATER);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        target.hurt(level.damageSources().indirectMagic(caster, caster), 7.0F);
+        Vec3 away = target.position().subtract(caster.position());
+        if (away.lengthSqr() > 0.01) {
+            away = away.normalize().scale(1.0);
+            target.push(away.x, 0.3, away.z);
+        }
+        SpellVfx.impact(level, end, 1.4, SpellVfx.WATER, 16);
+        level.playSound(null, end.x, end.y, end.z,
+                SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 1.4F, 0.6F);
+    }
+
+    private static void castDagonUltimate(ServerPlayer caster, PlayerProfile profile) {
+        SpellVfx.aura(caster, SpellVfx.WATER, 36);
+        MatchManager.INSTANCE.startDomain(caster, profile,
+                ArcaneClash.id("dagon_ultimate"));
+    }
+
+    // ------------------------------------------------------------------
+    // P4 muggle gear
+    // ------------------------------------------------------------------
+
+    private static void castJacobPistol(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 24.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 24.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end,
+                ParticleTypes.CRIT, 20);
+        SpellVfx.beam(caster, end, SpellVfx.GOLD);
+        if (target != null && !SpellTargeting.isAlly(caster, target)) {
+            target.hurt(level.damageSources().indirectMagic(caster, caster), 5.0F);
+            SpellVfx.impact(level, end, 1.0, SpellVfx.GOLD, 12);
+        }
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 0.8F, 1.6F);
+    }
+
+    private static void castJacobBread(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 14.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 14.0);
+        SpellVfx.impact(level, end, 1.2, SpellVfx.GOLD, 12);
+        if (target != null && !SpellTargeting.isAlly(caster, target)) {
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    60, 2, false, false, true));
+            target.addEffect(new MobEffectInstance(MobEffects.CONFUSION,
+                    60, 0, false, false, true));
+        }
+        level.sendParticles(ParticleTypes.ITEM_SLIME,
+                end.x, end.y, end.z, 18, 0.4, 0.4, 0.4, 0.05);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 1.0F, 0.8F);
+    }
+
+    private static void castJacobLuckyCharm(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        caster.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                100, 1, false, false, true));
+        caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                100, 0, false, false, true));
+        SpellVfx.aura(caster, SpellVfx.GOLD, 26);
+        level.sendParticles(ParticleTypes.END_ROD,
+                caster.getX(), caster.getY() + 1.0, caster.getZ(),
+                20, 0.5, 0.7, 0.5, 0.03);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.8F);
+    }
+
+    private static void castJacobSmoke(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        Vec3 center = caster.position();
+        for (LivingEntity enemy : enemiesAround(caster, center, 6.0)) {
+            enemy.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,
+                    80, 0, false, false, true));
+            enemy.addEffect(new MobEffectInstance(MobEffects.CONFUSION,
+                    80, 0, false, false, true));
+        }
+        SpellVfx.domain(level, center, 6.0, SpellVfx.SHADOW, 34);
+        SpellVfx.ring(level, center, 6.0, SpellVfx.SHADOW, 22);
+        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                center.x, center.y + 0.5, center.z, 60, 2.0, 0.6, 2.0, 0.02);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0F, 0.8F);
+    }
+
+    private static void castJacobUltimate(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        Vec3 center = caster.position();
+        for (LivingEntity enemy : enemiesAround(caster, center, 8.0)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    100, 2, false, false, true));
+        }
+        SpellVfx.domain(level, center, 8.0, SpellVfx.GOLD, 44);
+        SpellVfx.ring(level, center, 8.0, SpellVfx.GOLD, 28);
+        level.sendParticles(ParticleTypes.ITEM_SLIME,
+                center.x, center.y + 1.0, center.z, 80, 3.0, 1.0, 3.0, 0.05);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.2F, 1.0F);
+    }
+
+    private static void castArthurShockBaton(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 12.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 12.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end,
+                ParticleTypes.ELECTRIC_SPARK, 22);
+        SpellVfx.beam(caster, end, SpellVfx.CYAN);
+        if (target != null && !SpellTargeting.isAlly(caster, target)) {
+            target.hurt(level.damageSources().indirectMagic(caster, caster), 4.0F);
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    40, 4, false, false, true));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
+                    60, 1, false, false, true));
+            SpellVfx.impact(level, end, 1.1, SpellVfx.CYAN, 13);
+        }
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 0.7F, 1.6F);
+    }
+
+    private static void castArthurTape(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        caster.setAbsorptionAmount(Math.max(caster.getAbsorptionAmount(), 8.0F));
+        caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                100, 0, false, false, true));
+        SpellVfx.aura(caster, SpellVfx.CYAN, 24);
+        SpellVfx.shield(caster, SpellVfx.CYAN, 20);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1.0F, 1.2F);
+    }
+
+    private static void castArthurCarCharge(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        Vec3 center = SpellTargeting.aimEnd(caster, 10.0);
+        SpellVfx.impact(level, center, 2.8, SpellVfx.GOLD, 16);
+        SpellVfx.ring(level, center, 3.6, SpellVfx.GOLD, 22);
+        for (LivingEntity enemy : enemiesAround(caster, center, 4.0)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+            Vec3 away = enemy.position().subtract(center);
+            if (away.lengthSqr() > 0.01) {
+                away = away.normalize().scale(1.0);
+                enemy.push(away.x, 0.3, away.z);
+            }
+        }
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.MINECART_RIDING, SoundSource.PLAYERS, 1.2F, 0.8F);
+    }
+
+    private static void castArthurWrench(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        caster.heal(6.0F);
+        caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                80, 1, false, false, true));
+        SpellVfx.aura(caster, SpellVfx.GREEN, 24);
+        level.sendParticles(ParticleTypes.HEART,
+                caster.getX(), caster.getY() + 1.0, caster.getZ(),
+                18, 0.5, 0.7, 0.5, 0.05);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.8F, 1.2F);
+    }
+
+    private static void castArthurUltimate(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        Vec3 center = caster.position().add(caster.getLookAngle().scale(3.0));
+        for (LivingEntity enemy : enemiesAround(caster, center, 8.0)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 10.0F);
+            Vec3 away = enemy.position().subtract(center);
+            if (away.lengthSqr() > 0.01) {
+                away = away.normalize().scale(1.3);
+                enemy.push(away.x, 0.4, away.z);
+            }
+        }
+        SpellVfx.impact(level, center, 4.0, SpellVfx.GOLD, 18);
+        SpellVfx.ring(level, center, 8.0, SpellVfx.GOLD, 30);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.MINECART_RIDING, SoundSource.PLAYERS, 1.6F, 0.6F);
+    }
+
     private static void castMahitoUltimate(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
-        var random = caster.getRandom();
-        SpellVfx.domain(level, caster.position(), 8.0, SpellVfx.VIOLET, 44);
         SpellVfx.hands(level, caster.position().add(caster.getLookAngle().scale(3.0)),
                 1.25, SpellVfx.VIOLET, 50);
-        SpellVfx.ring(level, caster.position(), 8.0, SpellVfx.VIOLET, 30);
-        for (LivingEntity enemy : enemiesInRadius(caster, 8.0)) {
-            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 2.0F);
-            switch (random.nextInt(3)) {
-                case 0 -> enemy.addEffect(new MobEffectInstance(
-                        MobEffects.MOVEMENT_SLOWDOWN, 120, 2));
-                case 1 -> {
-                    enemy.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0));
-                    enemy.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 120, 0));
-                }
-                default -> enemy.addEffect(new MobEffectInstance(
-                        MobEffects.CONFUSION, 140, 0));
-            }
-            level.sendParticles(ParticleTypes.SOUL,
-                    enemy.getX(), enemy.getY() + 0.8, enemy.getZ(),
-                    24, 0.4, 0.5, 0.4, 0.03);
-        }
-        spawnRing(level, caster, 8.0, ParticleTypes.SOUL);
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.4F, 0.6F);
+        MatchManager.INSTANCE.startDomain(caster, profile,
+                ArcaneClash.id("mahito_ultimate"));
     }
 
     private static void castSukunaUltimate(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
-        SpellVfx.domain(level, caster.position(), 12.0, SpellVfx.CRIMSON, 54);
         SpellVfx.shrine(level,
                 caster.position().add(caster.getLookAngle().scale(3.0)),
                 caster.getYRot(), 1.3, SpellVfx.CRIMSON, 58);
-        SpellVfx.ring(level, caster.position(), 12.0, SpellVfx.SOUL, 34);
-        for (LivingEntity entity : allEntitiesInRadius(caster, 12.0)) {
-            entity.hurt(level.damageSources().indirectMagic(caster, caster), 8.0F);
-            SpellVfx.impact(level, SpellTargeting.centerOf(entity), 1.4, SpellVfx.SOUL, 14);
-            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
-                    entity.getX(), entity.getY() + 0.8, entity.getZ(),
-                    18, 0.4, 0.5, 0.4, 0.06);
-        }
-        spawnRing(level, caster, 12.0, ParticleTypes.SOUL_FIRE_FLAME);
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.8F, 0.4F);
+        MatchManager.INSTANCE.startDomain(caster, profile,
+                ArcaneClash.id("sukuna_ultimate"));
     }
 
     private static List<LivingEntity> allEntitiesInRadius(ServerPlayer caster, double radius) {
@@ -1084,6 +1609,126 @@ public final class SpellCatalog {
                 32, 0.6, 0.8, 0.6, 0.2);
         level.playSound(null, ally.getX(), ally.getY(), ally.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.3F);
+    }
+
+    private static void castRennervate(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        profile.stunUntil = 0L;
+        profile.stunTier = 0;
+        profile.resetResilience();
+        for (Holder<MobEffect> effect : List.of(
+                MobEffects.MOVEMENT_SLOWDOWN,
+                MobEffects.DIG_SLOWDOWN,
+                MobEffects.WEAKNESS,
+                MobEffects.BLINDNESS,
+                MobEffects.DARKNESS,
+                MobEffects.CONFUSION,
+                MobEffects.LEVITATION)) {
+            caster.removeEffect(effect);
+        }
+        SpellVfx.aura(caster, SpellVfx.GREEN, 26);
+        SpellVfx.rune(caster, caster, SpellVfx.GREEN);
+        level.sendParticles(ParticleTypes.HEART,
+                caster.getX(), caster.getY() + 1.0, caster.getZ(),
+                20, 0.5, 0.7, 0.5, 0.05);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.5F);
+    }
+
+    private static void castTarantallegra(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 14.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 14.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end, ParticleTypes.WITCH, 22);
+        SpellVfx.beam(caster, end, SpellVfx.PURPLE);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 2));
+        target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 40, 0));
+        double angle = caster.getRandom().nextDouble() * Math.PI * 2.0;
+        target.push(Math.cos(angle) * 0.25, 0.1, Math.sin(angle) * 0.25);
+        SpellVfx.impact(level, SpellTargeting.centerOf(target), 1.0, SpellVfx.PURPLE, 12);
+        level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 0.9F, 1.4F);
+    }
+
+    private static void castReducto(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 18.0);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 18.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), center,
+                ParticleTypes.EXPLOSION, 26);
+        SpellVfx.impact(level, center, 3.0, SpellVfx.FIRE, 16);
+        SpellVfx.ring(level, center, 3.2, SpellVfx.FIRE, 20);
+        for (LivingEntity enemy : enemiesAround(caster, center, 3.2)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 7.0F);
+            Vec3 away = enemy.position().subtract(center);
+            enemy.knockback(0.45, away.x, away.z);
+        }
+        level.sendParticles(ParticleTypes.EXPLOSION,
+                center.x, center.y + 0.5, center.z, 12, 0.6, 0.4, 0.6, 0.05);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 1.2F);
+    }
+
+    private static void castDiffindo(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 20.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 20.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end, ParticleTypes.CRIT, 24);
+        SpellVfx.beam(caster, end, SpellVfx.CRIMSON);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+
+        SpellVfx.impact(level, end, 1.1, SpellVfx.CRIMSON, 13);
+        SpellVfx.ratioSlash(caster, end, 1.1, SpellVfx.CRIMSON, 26);
+        target.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+        level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.1F, 1.2F);
+    }
+
+    private static void castDisillusionment(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        caster.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 50, 0,
+                false, false, true));
+        SpellVfx.aura(caster, SpellVfx.CYAN, 24);
+        SpellVfx.ring(level, caster.position(), 1.4, SpellVfx.CYAN, 16);
+        level.sendParticles(ParticleTypes.CLOUD,
+                caster.getX(), caster.getY() + 1.0, caster.getZ(),
+                30, 0.5, 0.8, 0.5, 0.08);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8F, 0.8F);
+    }
+
+    private static void castObliviate(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 18.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 18.0);
+        SpellTargeting.spawnBeam(level, caster.getEyePosition(), end,
+                ParticleTypes.ENCHANT, 28);
+        SpellVfx.beam(caster, end, SpellVfx.VIOLET);
+        if (!(target instanceof ServerPlayer victim)
+                || SpellTargeting.isAlly(caster, victim)) {
+            return;
+        }
+
+        MatchManager.INSTANCE.silence(victim, 60);
+        victim.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 60, 0));
+        SpellVfx.rune(caster, victim, SpellVfx.VIOLET);
+        SpellVfx.impact(level, end, 1.1, SpellVfx.VIOLET, 13);
+        level.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 0.7F);
     }
 
     private static void castObstruction(ServerPlayer caster, PlayerProfile profile) {
@@ -1510,6 +2155,61 @@ public final class SpellCatalog {
         @Override
         public void cast(ServerPlayer caster, PlayerProfile profile) {
             effect.cast(caster, profile);
+        }
+    }
+
+    /** Wraps a spell and restricts it to one character class. */
+    private record ClassBoundSpell(SimpleSpell delegate,
+                                   String classPath) implements Spell {
+        @Override
+        public ResourceLocation id() {
+            return delegate.id();
+        }
+
+        @Override
+        public int manaCost() {
+            return delegate.manaCost();
+        }
+
+        @Override
+        public int cooldownTicks() {
+            return delegate.cooldownTicks();
+        }
+
+        @Override
+        public SpellKind kind() {
+            return delegate.kind();
+        }
+
+        @Override
+        public int channelTicks() {
+            return delegate.channelTicks();
+        }
+
+        @Override
+        public boolean requiresPermission() {
+            return delegate.requiresPermission();
+        }
+
+        @Override
+        public int effectRadius() {
+            return delegate.effectRadius();
+        }
+
+        @Override
+        public boolean immobilizesCaster() {
+            return delegate.immobilizesCaster();
+        }
+
+        @Override
+        public boolean canUseClass(PlayerClass playerClass) {
+            return playerClass != null
+                    && classPath.equals(playerClass.id().getPath());
+        }
+
+        @Override
+        public void cast(ServerPlayer caster, PlayerProfile profile) {
+            delegate.cast(caster, profile);
         }
     }
 }
