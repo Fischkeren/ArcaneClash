@@ -710,14 +710,17 @@ public final class SpellCatalog {
         for (ServerPlayer ally : playersInRadius(caster, 8.0, true)) {
             ally.heal(6.0F);
             ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
-            SpellVfx.aura(ally, SpellVfx.WATER, 24);
             ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 0));
+            ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
+            ally.clearFire();
+            SpellVfx.aura(ally, SpellVfx.WATER, 24);
             level.sendParticles(ParticleTypes.SPLASH,
                     ally.getX(), ally.getY() + 1.0, ally.getZ(),
                     18, 0.4, 0.5, 0.4, 0.05);
         }
         for (LivingEntity enemy : enemiesInRadius(caster, 8.0)) {
-            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
+            enemy.clearFire();
+            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2));
             enemy.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0));
             level.sendParticles(ParticleTypes.SPLASH,
                     enemy.getX(), enemy.getY() + 0.8, enemy.getZ(),
@@ -800,6 +803,14 @@ public final class SpellCatalog {
         ServerLevel level = caster.serverLevel();
         SpellVfx.domain(level, caster.position(), 10.0, SpellVfx.MIST, 46);
         SpellVfx.ring(level, caster.position(), 10.0, SpellVfx.MIST, 30);
+        // Allies vanish into the mist; enemies are left lost in it.
+        for (ServerPlayer ally : playersInRadius(caster, 10.0, true)) {
+            ally.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,
+                    60, 0, false, false, false));
+            ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                    60, 0, false, false, true));
+            SpellVfx.aura(ally, SpellVfx.MIST, 20);
+        }
         for (LivingEntity enemy : enemiesInRadius(caster, 10.0)) {
             enemy.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 140, 0));
             enemy.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0));
@@ -818,11 +829,14 @@ public final class SpellCatalog {
         SpellVfx.domain(level, caster.position(), 8.0, SpellVfx.POISON, 40);
         SpellVfx.ring(level, caster.position(), 8.0, SpellVfx.POISON, 28);
         for (LivingEntity enemy : enemiesInRadius(caster, 8.0)) {
-            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 3.0F);
+            // The weaker the target, the faster the venom bites.
+            float bonus = (float) ((1.0 - enemy.getHealth() / enemy.getMaxHealth()) * 4.0);
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 3.0F + bonus);
             enemy.addEffect(new MobEffectInstance(MobEffects.POISON, 140, 1));
             enemy.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 0));
             enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
             enemy.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 0));
+            enemy.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0));
             level.sendParticles(ParticleTypes.WITCH,
                     enemy.getX(), enemy.getY() + 0.8, enemy.getZ(),
                     24, 0.4, 0.5, 0.4, 0.03);
@@ -1365,10 +1379,18 @@ public final class SpellCatalog {
     private static void castJacobUltimate(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
         Vec3 center = caster.position();
+        // Fresh bread for allies, stale crumbs for everyone else.
+        for (ServerPlayer ally : playersInRadius(caster, 8.0, true)) {
+            ally.addEffect(new MobEffectInstance(MobEffects.SATURATION, 100, 1));
+            ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0));
+            SpellVfx.aura(ally, SpellVfx.GOLD, 20);
+        }
         for (LivingEntity enemy : enemiesAround(caster, center, 8.0)) {
             enemy.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
             enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                     100, 2, false, false, true));
+            enemy.addEffect(new MobEffectInstance(MobEffects.HUNGER, 200, 1));
+            enemy.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
         }
         SpellVfx.domain(level, center, 8.0, SpellVfx.GOLD, 44);
         SpellVfx.ring(level, center, 8.0, SpellVfx.GOLD, 28);
