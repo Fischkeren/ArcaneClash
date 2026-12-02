@@ -836,9 +836,11 @@ public final class SpellCatalog {
         ServerLevel level = caster.serverLevel();
         SpellVfx.ring(level, caster.position(), 12.0, SpellVfx.RED, 30);
         for (LivingEntity enemy : enemiesInRadius(caster, 12.0)) {
+            // Five escalating bolts; the last ones also stagger the target.
             for (int hit = 0; hit < 5; hit++) {
                 enemy.invulnerableTime = 0;
-                enemy.hurt(level.damageSources().indirectMagic(caster, caster), 3.5F);
+                enemy.hurt(level.damageSources().indirectMagic(caster, caster),
+                        2.5F + hit * 0.5F);
                 if (hit == 2) {
                     SpellVfx.impact(level, SpellTargeting.centerOf(enemy), 1.0, SpellVfx.SOUL, 12);
                 }
@@ -847,6 +849,13 @@ public final class SpellCatalog {
                         10, 0.3, 0.4, 0.3, 0.05);
             }
             enemy.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+            enemy.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 60, 0));
+            if (enemy.getHealth() < enemy.getMaxHealth() * 0.5F) {
+                // Finisher: wounded targets take one extra bolt.
+                enemy.invulnerableTime = 0;
+                enemy.hurt(level.damageSources().indirectMagic(caster, caster), 4.0F);
+                SpellVfx.impact(level, SpellTargeting.centerOf(enemy), 1.2, SpellVfx.CRIMSON, 14);
+            }
         }
         spawnRing(level, caster, 12.0, ParticleTypes.SOUL_FIRE_FLAME);
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
@@ -859,9 +868,13 @@ public final class SpellCatalog {
         SpellVfx.serpent(level, caster.position(), 1.0, SpellVfx.SHADOW, 46);
         SpellVfx.ring(level, caster.position(), 8.0, SpellVfx.SHADOW, 28);
         for (LivingEntity enemy : enemiesInRadius(caster, 8.0)) {
-            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 2.0F);
-            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 140, 2));
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 3.0F);
+            // Coils pin the target in place before settling into a deep slow.
+            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    120, 4, false, false, true));
             enemy.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0));
+            SpellVfx.serpent(level, SpellTargeting.centerOf(enemy), 0.7,
+                    SpellVfx.SHADOW, 36);
             level.sendParticles(ParticleTypes.WITCH,
                     enemy.getX(), enemy.getY() + 0.8, enemy.getZ(),
                     24, 0.5, 0.6, 0.5, 0.04);
@@ -882,7 +895,22 @@ public final class SpellCatalog {
         SpellVfx.beam(caster, end, SpellVfx.PURPLE, 13);
         if (target != null && !SpellTargeting.isAlly(caster, target)) {
             SpellVfx.impact(level, end, 1.4, SpellVfx.PURPLE, 14);
-            target.hurt(level.damageSources().indirectMagic(caster, caster), 12.0F);
+            float damage = 12.0F;
+            // Replicate the last spell the target cast in the last five seconds.
+            PlayerProfile targetProfile = target instanceof ServerPlayer other
+                    ? MatchManager.INSTANCE.profile(other) : null;
+            if (targetProfile != null && targetProfile.lastSpellId != null
+                    && level.getGameTime() - targetProfile.lastSpellTick <= 100L) {
+                Spell copied = SpellRegistry.get(targetProfile.lastSpellId);
+                if (copied != null) {
+                    damage += Math.min(8.0F, copied.cooldownTicks() / 40.0F);
+                    target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0));
+                    caster.displayClientMessage(Component.translatable(
+                            "spell.arcane_clash.barty_ultimate.copied",
+                            copied.displayName()), true);
+                }
+            }
+            target.hurt(level.damageSources().indirectMagic(caster, caster), damage);
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
             level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                     target.getX(), target.getY() + 0.8, target.getZ(),
@@ -929,8 +957,19 @@ public final class SpellCatalog {
         SpellVfx.nails(caster, caster.position().add(caster.getLookAngle().scale(3.0))
                 .add(0.0, 1.0, 0.0), 1.35, SpellVfx.VIOLET, 42);
         for (LivingEntity enemy : enemiesInRadius(caster, 10.0)) {
-            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 14.0F);
+            // Detonate existing erosion stacks, then leave a fresh layer behind.
+            MobEffectInstance erosion = enemy.getEffect(MobEffects.WITHER);
+            float damage = 10.0F;
+            if (erosion != null) {
+                damage += 4.0F + erosion.getAmplifier() * 2.0F;
+            }
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), damage);
+            if (erosion != null) {
+                enemy.removeEffect(MobEffects.WITHER);
+            }
             enemy.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
+            enemy.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 0));
+            SpellVfx.nails(caster, SpellTargeting.centerOf(enemy), 1.0, SpellVfx.VIOLET, 20);
             SpellVfx.impact(level, SpellTargeting.centerOf(enemy), 1.3, SpellVfx.VIOLET, 14);
             level.sendParticles(ParticleTypes.WITCH,
                     enemy.getX(), enemy.getY() + 0.8, enemy.getZ(),
@@ -945,7 +984,18 @@ public final class SpellCatalog {
         ServerLevel level = caster.serverLevel();
         SpellVfx.ring(level, caster.position(), 8.0, SpellVfx.CRIMSON, 26);
         for (LivingEntity enemy : enemiesInRadius(caster, 8.0)) {
-            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 12.0F);
+            // 7:3 finisher: low-health targets and unshielded targets take more.
+            float damage = 12.0F;
+            if (enemy.getHealth() < enemy.getMaxHealth() * 0.3F) {
+                damage += 6.0F;
+            }
+            boolean shielded = enemy instanceof ServerPlayer other
+                    && MatchManager.INSTANCE.profile(other) != null
+                    && MatchManager.INSTANCE.profile(other).shield > 0.0;
+            if (!shielded) {
+                damage += 3.0F;
+            }
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), damage);
             enemy.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1));
             SpellVfx.impact(level, SpellTargeting.centerOf(enemy), 1.2, SpellVfx.CRIMSON, 14);
             SpellVfx.ratioSlash(caster, SpellTargeting.centerOf(enemy), 1.25,
@@ -1155,27 +1205,42 @@ public final class SpellCatalog {
 
     private static void castTodoUltimate(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
+        ServerPlayer nearest = null;
+        double best = Double.MAX_VALUE;
         for (LivingEntity enemy : enemiesInRadius(caster, 20.0)) {
-            if (enemy instanceof ServerPlayer target) {
-                Vec3 casterPos = caster.position();
-                Vec3 targetPos = target.position();
-                caster.teleportTo(level, targetPos.x, targetPos.y, targetPos.z,
-                        caster.getYRot(), caster.getXRot());
-                target.teleportTo(level, casterPos.x, casterPos.y, casterPos.z,
-                        target.getYRot(), target.getXRot());
-                target.hurt(level.damageSources().indirectMagic(caster, caster), 4.0F);
-                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
-                        60, 2, false, false, true));
-                target.addEffect(new MobEffectInstance(MobEffects.CONFUSION,
-                        60, 0, false, false, true));
-                SpellVfx.ring(level, caster.position(), 2.0, SpellVfx.GOLD, 24);
-                SpellVfx.ring(level, target.position(), 2.0, SpellVfx.GOLD, 24);
-                level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
-                        SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.4F, 0.7F);
-                return;
+            if (enemy instanceof ServerPlayer target
+                    && target.distanceToSqr(caster) < best) {
+                best = target.distanceToSqr(caster);
+                nearest = target;
             }
         }
-        SpellVfx.aura(caster, SpellVfx.GOLD, 28);
+        if (nearest == null) {
+            SpellVfx.aura(caster, SpellVfx.GOLD, 28);
+            return;
+        }
+        Vec3 casterPos = caster.position();
+        Vec3 targetPos = nearest.position();
+        caster.teleportTo(level, targetPos.x, targetPos.y, targetPos.z,
+                caster.getYRot(), caster.getXRot());
+        nearest.teleportTo(level, casterPos.x, casterPos.y, casterPos.z,
+                nearest.getYRot(), nearest.getXRot());
+        // Resonance hits both ends of the swap.
+        for (LivingEntity enemy : enemiesAround(caster, targetPos, 5.0)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+            enemy.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                    60, 2, false, false, true));
+        }
+        for (LivingEntity enemy : enemiesAround(caster, casterPos, 5.0)) {
+            enemy.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+            enemy.addEffect(new MobEffectInstance(MobEffects.CONFUSION,
+                    60, 0, false, false, true));
+        }
+        nearest.addEffect(new MobEffectInstance(MobEffects.CONFUSION,
+                60, 0, false, false, true));
+        SpellVfx.ring(level, caster.position(), 5.0, SpellVfx.GOLD, 26);
+        SpellVfx.ring(level, casterPos, 5.0, SpellVfx.GOLD, 26);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.4F, 0.7F);
     }
 
     private static void castDagonTide(ServerPlayer caster, PlayerProfile profile) {
@@ -1377,18 +1442,30 @@ public final class SpellCatalog {
 
     private static void castArthurUltimate(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
-        Vec3 center = caster.position().add(caster.getLookAngle().scale(3.0));
-        for (LivingEntity enemy : enemiesAround(caster, center, 8.0)) {
+        Vec3 start = caster.position();
+        Vec3 dir = caster.getLookAngle();
+        List<LivingEntity> hits = new ArrayList<>();
+        // Drive the Anglia forward, hitting everything along the charge lane.
+        for (double travelled = 0.0; travelled <= 8.0; travelled += 1.0) {
+            Vec3 point = start.add(dir.scale(travelled));
+            for (LivingEntity enemy : enemiesAround(caster, point, 2.2)) {
+                if (!hits.contains(enemy)) {
+                    hits.add(enemy);
+                }
+            }
+            SpellVfx.impact(level, point.add(0.0, 0.2, 0.0), 0.9, SpellVfx.GOLD, 7);
+        }
+        for (LivingEntity enemy : hits) {
             enemy.hurt(level.damageSources().indirectMagic(caster, caster), 10.0F);
-            Vec3 away = enemy.position().subtract(center);
+            Vec3 away = enemy.position().subtract(start);
             if (away.lengthSqr() > 0.01) {
                 away = away.normalize().scale(1.3);
                 enemy.push(away.x, 0.4, away.z);
             }
         }
-        SpellVfx.impact(level, center, 4.0, SpellVfx.GOLD, 18);
-        SpellVfx.ring(level, center, 8.0, SpellVfx.GOLD, 30);
-        level.playSound(null, center.x, center.y, center.z,
+        SpellTargeting.safeTeleport(caster, start, dir, 8.0);
+        SpellVfx.ring(level, caster.position(), 6.0, SpellVfx.GOLD, 30);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.MINECART_RIDING, SoundSource.PLAYERS, 1.6F, 0.6F);
     }
 

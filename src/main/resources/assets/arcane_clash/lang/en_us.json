@@ -289,7 +289,8 @@
   "passive.arcane_clash.barty_disguise": "Disguise",
   "passive.arcane_clash.barty_disguise.desc": "Briefly takes on the appearance of any enemy character.",
   "spell.arcane_clash.barty_ultimate": "Spell Mimicry",
-  "spell.arcane_clash.barty_ultimate.detail": "Copies a spell the enemy just cast (currently a simplified burst).",
+  "spell.arcane_clash.barty_ultimate.copied": "Replicated: %s",
+  "spell.arcane_clash.barty_ultimate.detail": "Copies the last spell the target cast within five seconds: bonus damage scaled by that spell's cooldown and a confusion effect.",
 
   "class.arcane_clash.jacob_kowalski": "Jacob Kowalski",
   "class.arcane_clash.jacob_kowalski.desc": "Gear gunner. Pistol, bread, lucky charm and smoke bomb; cooldown-only, no resource.",

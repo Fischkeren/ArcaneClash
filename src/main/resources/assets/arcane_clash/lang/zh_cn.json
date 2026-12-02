@@ -289,7 +289,8 @@
   "passive.arcane_clash.barty_disguise": "伪装",
   "passive.arcane_clash.barty_disguise.desc": "短时间伪装成任意敌方角色外观。",
   "spell.arcane_clash.barty_ultimate": "咒术复刻",
-  "spell.arcane_clash.barty_ultimate.detail": "复刻敌人刚刚释放过的一个魔咒（当前为简化爆发）。",
+  "spell.arcane_clash.barty_ultimate.copied": "复刻：%s",
+  "spell.arcane_clash.barty_ultimate.detail": "复刻目标 5 秒内释放的最后一个魔咒：按该魔咒冷却追加伤害，并造成混乱。",
 
   "class.arcane_clash.jacob_kowalski": "雅各布·科瓦尔斯基",
   "class.arcane_clash.jacob_kowalski.desc": "装备火力手。手枪、面包、幸运护符与烟雾弹，无资源消耗，只走冷却。",
