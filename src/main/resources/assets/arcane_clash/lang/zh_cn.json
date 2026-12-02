@@ -481,6 +481,8 @@
   "entity.arcane_clash.player_dummy": "假人",
   "entity.arcane_clash.nagini": "纳吉尼",
   "game.arcane_clash.nagini_killed": "%s 的纳吉尼被击杀了。",
+  "game.arcane_clash.nagini_backlash": "纳吉尼殒命！灵魂反噬让你减速且虚弱。",
+  "game.arcane_clash.nagini_respawned": "%s 的纳吉尼重新出现了。",
   "command.arcane_clash.nagini_spawned": "纳吉尼已被召唤。",
   "command.arcane_clash.dummy_spawned": "已生成假人：%s",
   "command.arcane_clash.dummy_spawn_failed": "无法生成假人。",

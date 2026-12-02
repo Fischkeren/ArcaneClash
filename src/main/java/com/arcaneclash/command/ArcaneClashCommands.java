@@ -182,6 +182,7 @@ public final class ArcaneClashCommands {
     private static int summonNagini(CommandContext<CommandSourceStack> context)
             throws CommandSyntaxException {
         ServerPlayer player = context.getSource().getPlayerOrException();
+        MatchManager.INSTANCE.clearNaginiRespawn(player);
         NaginiEntity nagini = NaginiEntity.summonFor(player);
         if (nagini == null) {
             context.getSource().sendFailure(Component.literal("Nagini spawn failed"));

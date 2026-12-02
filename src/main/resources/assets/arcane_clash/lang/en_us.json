@@ -481,6 +481,8 @@
   "entity.arcane_clash.player_dummy": "Dummy",
   "entity.arcane_clash.nagini": "Nagini",
   "game.arcane_clash.nagini_killed": "%s's familiar Nagini was slain.",
+  "game.arcane_clash.nagini_backlash": "Nagini has fallen! The backlash slows and weakens you.",
+  "game.arcane_clash.nagini_respawned": "%s's Nagini has returned.",
   "command.arcane_clash.nagini_spawned": "Nagini has been summoned.",
   "command.arcane_clash.dummy_spawned": "Spawned dummy: %s",
   "command.arcane_clash.dummy_spawn_failed": "Could not spawn dummy.",

@@ -125,6 +125,8 @@ public final class MatchManager {
     private final Map<Team, Integer> roundWins = new EnumMap<>(Team.class);
     private final Map<UUID, SpellChannel> channels = new ConcurrentHashMap<>();
     private final Map<UUID, DomainInstance> domains = new ConcurrentHashMap<>();
+    /** Owner UUID -> game tick at which the familiar comes back. */
+    private final Map<UUID, Long> naginiRespawns = new LinkedHashMap<>();
 
     private final Set<ResourceLocation> unlockedBlack = new LinkedHashSet<>();
     private final Set<ResourceLocation> unlockedAncient = new LinkedHashSet<>();
@@ -152,6 +154,8 @@ public final class MatchManager {
     private int captureTarget = 160;
     /** Safety cap so a huge arena cannot freeze the server during the scan. */
     private static final long MAX_CAPTURE_SCAN_BLOCKS = 2_000_000L;
+    /** Delay before a killed familiar is summoned again. */
+    private static final int NAGINI_RESPAWN_TICKS = 45 * 20;
 
     private MatchManager() {
     }
@@ -424,6 +428,7 @@ public final class MatchManager {
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
         NaginiEntity.despawnFor(player);
+        naginiRespawns.remove(player.getUUID());
         participants.remove(player.getUUID());
         restoreLobby(player, profile);
         broadcast(Component.translatable("game.arcane_clash.left", player.getName()));
@@ -472,6 +477,7 @@ public final class MatchManager {
             // The familiar belongs to the class, not the player: switching away
             // from Voldemort (or back to him) starts from a clean slate.
             NaginiEntity.despawnFor(player);
+        naginiRespawns.remove(player.getUUID());
         }
         profile.clearShield();
         profile.resetResilience();
@@ -675,6 +681,7 @@ public final class MatchManager {
         }
         // Drop any familiar left over from lobby testing before passives run.
         NaginiEntity.despawnFor(player);
+        naginiRespawns.remove(player.getUUID());
         // A fresh match starts with all cooldowns cleared; between rounds the
         // map is intentionally left untouched so dying does not refund them.
         profile.cooldowns.clear();
@@ -726,6 +733,7 @@ public final class MatchManager {
     }
 
     private void applyPassive(ServerPlayer player, PlayerProfile profile) {
+        naginiRespawns.remove(player.getUUID());
         PlayerClass playerClass = profile.playerClass();
         if (playerClass == null) {
             return;
@@ -851,6 +859,7 @@ public final class MatchManager {
         roundNumber = 0;
         lastRoundWinner = null;
         clearChannels();
+        naginiRespawns.clear();
         phase = GamePhase.CLOSED;
         phaseTicks = 0;
         broadcast(Component.translatable("game.arcane_clash.reset").withStyle(ChatFormatting.GRAY));
@@ -898,6 +907,7 @@ public final class MatchManager {
 
     private void tick(MinecraftServer server) {
         this.server = server;
+        tickNaginiRespawns();
         tickCombatStates();
         tickDomains();
 
@@ -1890,6 +1900,62 @@ public final class MatchManager {
         }
         broadcast(Component.translatable("game.arcane_clash.nagini_killed", owner.getName())
                 .withStyle(ChatFormatting.DARK_RED));
+
+        // Soul backlash: killing the familiar staggers Voldemort and strips the
+        // resistance rider until the familiar is summoned again.
+        owner.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+        owner.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                60, 1, false, false, true));
+        owner.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
+                60, 1, false, false, true));
+        owner.displayClientMessage(Component.translatable(
+                "game.arcane_clash.nagini_backlash").withStyle(ChatFormatting.DARK_RED), true);
+
+        if (phase == GamePhase.RUNNING) {
+            PlayerProfile profile = participants.get(owner.getUUID());
+            MinecraftServer srv = owner.getServer();
+            if (profile != null && profile.alive && srv != null) {
+                naginiRespawns.put(owner.getUUID(),
+                        srv.overworld().getGameTime() + NAGINI_RESPAWN_TICKS);
+            }
+        }
+    }
+
+    /** Brings familiars back after their respawn timer, during a live round only. */
+    private void tickNaginiRespawns() {
+        if (naginiRespawns.isEmpty() || server == null) {
+            return;
+        }
+        long now = server.overworld().getGameTime();
+        Iterator<Map.Entry<UUID, Long>> iterator = naginiRespawns.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, Long> entry = iterator.next();
+            if (now < entry.getValue()) {
+                continue;
+            }
+            iterator.remove();
+            if (phase != GamePhase.RUNNING) {
+                continue;
+            }
+            ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
+            if (owner == null) {
+                continue;
+            }
+            PlayerProfile profile = participants.get(entry.getKey());
+            if (profile == null || !profile.alive) {
+                continue;
+            }
+            NaginiEntity.summonFor(owner);
+            broadcast(Component.translatable("game.arcane_clash.nagini_respawned",
+                    owner.getName()).withStyle(ChatFormatting.DARK_RED));
+        }
+    }
+
+    /** Cancels a pending respawn (manual summon or class change). */
+    public void clearNaginiRespawn(ServerPlayer player) {
+        if (player != null) {
+            naginiRespawns.remove(player.getUUID());
+        }
     }
 
     /**
@@ -2187,6 +2253,7 @@ public final class MatchManager {
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
         NaginiEntity.despawnFor(player);
+        naginiRespawns.remove(player.getUUID());
         player.setHealth(player.getMaxHealth());
         player.setAbsorptionAmount(0.0F);
         player.removeAllEffects();
@@ -2634,6 +2701,7 @@ public final class MatchManager {
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
         NaginiEntity.despawnFor(player);
+        naginiRespawns.remove(player.getUUID());
         lobbyChoices.remove(player.getUUID());
         if (profile == null) {
             return;
