@@ -559,4 +559,5 @@ com.arcaneclash
 开发检查：
 
 - 资产/注册一致性：`python tools/check_assets.py`（职业、被动、法术与 lang 键、音效、VFX、图标）
-- 单元测试：`.\gradlew.bat test`（当前覆盖 `MatchRules` 与 `Domains`）
+- 单元测试：`.\gradlew.bat test`（当前覆盖 `MatchRules`、`Domains`、`SpellTags`）
+- CI：`.github/workflows/build.yml`，push / PR 时构建、跑测试并执行资产校验
