@@ -29,7 +29,10 @@ public record CombatSyncPayload(
         int redWins,
         int blueWins,
         int channelRemaining,
-        int channelTotal
+        int channelTotal,
+        int costMultiplier,
+        int cooldownMultiplier,
+        int droughtRemaining
 ) implements CustomPacketPayload {
     private static final int ACTIVE_BIT = 0b1;
     private static final int ALIVE_BIT = 0b10;
@@ -60,10 +63,16 @@ public record CombatSyncPayload(
                         buf.writeVarInt(payload.blueWins());
                         buf.writeVarInt(payload.channelRemaining());
                         buf.writeVarInt(payload.channelTotal());
+                        buf.writeVarInt(payload.costMultiplier());
+                        buf.writeVarInt(payload.cooldownMultiplier());
+                        buf.writeVarInt(payload.droughtRemaining());
                     },
                     buf -> new CombatSyncPayload(
                             buf.readUtf(),
                             buf.readUtf(),
+                            buf.readVarInt(),
+                            buf.readVarInt(),
+                            buf.readVarInt(),
                             buf.readVarInt(),
                             buf.readVarInt(),
                             buf.readVarInt(),

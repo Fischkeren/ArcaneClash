@@ -1028,6 +1028,11 @@ public final class MatchManager {
                 player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,
                         10, 0, false, false, true));
             }
+            if (player != null && now < profile.barrierUntil) {
+                // The barrier keeps cleansing control-style effects for its
+                // whole duration, which is our "immune to low/mid control".
+                clearBarrierDebuffs(player);
+            }
 
             if (now >= profile.stunUntil) {
                 profile.stunTier = 0;
@@ -1040,8 +1045,23 @@ public final class MatchManager {
         }
     }
 
+    /** Removes control-style effects while Hermione's barrier is protecting us. */
+    private static void clearBarrierDebuffs(ServerPlayer player) {
+        player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        player.removeEffect(MobEffects.BLINDNESS);
+        player.removeEffect(MobEffects.CONFUSION);
+        player.removeEffect(MobEffects.WEAKNESS);
+        player.removeEffect(MobEffects.LEVITATION);
+        player.removeEffect(MobEffects.DIG_SLOWDOWN);
+        player.removeEffect(MobEffects.HUNGER);
+    }
+
     private void applyResilienceHit(ServerPlayer victim, PlayerProfile profile,
                                     double cost, int tier, long now) {
+        if (now < profile.barrierUntil) {
+            // Hermione's barrier makes the protected player immune to control.
+            return;
+        }
         if (now < profile.stunImmunityUntil) {
             return;
         }
@@ -1260,8 +1280,12 @@ public final class MatchManager {
             }
 
             target.hurt(level.damageSources().indirectMagic(caster, caster),
-                    (float) domain.damagePerSecond());
-            applyDomainEffect(domain.effect(), target, targetProfile, level);
+                    (float) (domain.damagePerSecond()
+                            * (now < targetProfile.barrierUntil ? 0.4 : 1.0)));
+            if (now >= targetProfile.barrierUntil) {
+                // A barrier also shrugs off the domain's sure-hit control.
+                applyDomainEffect(domain.effect(), target, targetProfile, level);
+            }
         }
 
         if (now % 40 == 0) {
@@ -1994,6 +2018,12 @@ public final class MatchManager {
         Spell spell = SpellRegistry.get(channel.spellId());
         if (profile != null && spell != null) {
             if (!spell.cooldownStartsOnChannel()) {
+                // Interrupting an ultimate still burns its cooldown; mana is
+                // refunded so the caster is not double-punished.
+                if (spell.isUltimate()) {
+                    profile.cooldowns.put(spell.id(), player.serverLevel().getGameTime()
+                            + profile.cooldownTicks(spell));
+                }
                 int refund = profile.lastSpellCost > 0
                         ? profile.lastSpellCost
                         : profile.spellCost(spell, player.serverLevel().getGameTime());

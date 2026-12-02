@@ -58,6 +58,8 @@ public final class PlayerProfile {
     /** Hermione's ultimate: costs are doubled between these two ticks. */
     public long manaDroughtStart;
     public long manaDroughtUntil;
+    /** Hermione's team barrier: control immunity and domain damage reduction. */
+    public long barrierUntil;
     public boolean infinityPassive;
     public int infinityTriggers;
     public long infinityWindowStart;
@@ -212,6 +214,7 @@ public final class PlayerProfile {
         manaRegenBlockUntil = 0L;
         manaDroughtStart = 0L;
         manaDroughtUntil = 0L;
+        barrierUntil = 0L;
         infinityPassive = false;
         infinityTriggers = 0;
         infinityWindowStart = 0L;

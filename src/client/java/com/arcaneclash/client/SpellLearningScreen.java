@@ -101,7 +101,7 @@ public final class SpellLearningScreen extends ArcaneMenuScreen {
                 MenuTheme.MenuThemeButton button = new MenuTheme.MenuThemeButton(
                         x, y, buttonWidth, buttonHeight, spell.displayName(),
                         selectable
-                                ? Component.literal(spell.manaCost() + " MP")
+                                ? Component.literal(CombatHud.effectiveCost(spell) + " MP")
                                 : Component.translatable(
                                         "menu.arcane_clash.learning.view_only"),
                         pressed -> toggle(spellId))
@@ -173,8 +173,8 @@ public final class SpellLearningScreen extends ArcaneMenuScreen {
     private Tooltip spellTooltip(Spell spell) {
         MutableComponent text = Component.empty();
         text.append(Component.translatable("menu.arcane_clash.loadout.spell_info",
-                Integer.toString(spell.manaCost()),
-                String.format(Locale.ROOT, "%.1f", spell.cooldownTicks() / 20.0)));
+                Integer.toString(CombatHud.effectiveCost(spell)),
+                String.format(Locale.ROOT, "%.1f", CombatHud.effectiveCooldownSeconds(spell))));
         String detailKey = spell.nameKey() + ".detail";
         if (I18n.exists(detailKey)) {
             text.append(Component.literal("\n\n"))

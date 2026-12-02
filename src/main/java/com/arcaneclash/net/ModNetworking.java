@@ -199,7 +199,7 @@ public final class ModNetworking {
                     "", "", 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0,
                     CombatSyncPayload.pack(false, false, GamePhase.CLOSED, null),
-                    0, 0, 0, 0, 0));
+                    0, 0, 0, 0, 0, 100, 100, 0));
             return;
         }
 
@@ -231,6 +231,13 @@ public final class ModNetworking {
                 || phase == GamePhase.RUNNING
                 || phase == GamePhase.ROUND_END;
 
+        int costMultiplier = profile.isManaDrought(now) ? 200 : 100;
+        double passiveCooldown = playerClass != null && playerClass.passive() != null
+                ? playerClass.passive().cooldownMultiplier() : 1.0;
+        int cooldownMultiplier = (int) Math.round(passiveCooldown * 100);
+        int droughtRemaining = profile.isManaDrought(now)
+                ? (int) Math.max(0L, profile.manaDroughtUntil - now) : 0;
+
         ServerPlayNetworking.send(player, new CombatSyncPayload(
                 profile.classId == null ? "" : profile.classId.toString(),
                 encodeLoadout(profile.loadout),
@@ -245,7 +252,10 @@ public final class ModNetworking {
                 MatchManager.INSTANCE.roundWins(Team.RED),
                 MatchManager.INSTANCE.roundWins(Team.BLUE),
                 MatchManager.INSTANCE.channelRemainingTicks(player),
-                MatchManager.INSTANCE.channelTotalTicks(player)
+                MatchManager.INSTANCE.channelTotalTicks(player),
+                costMultiplier,
+                cooldownMultiplier,
+                droughtRemaining
         ));
     }
 

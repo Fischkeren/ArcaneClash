@@ -722,9 +722,15 @@ public final class SpellCatalog {
 
         for (ServerPlayer ally : playersInRadius(caster, radius, true)) {
             ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
-                    80, 2, false, false, true));
+                    80, 1, false, false, true));
             ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,
                     80, 2, false, false, true));
+            PlayerProfile allyProfile = MatchManager.INSTANCE.profile(ally);
+            if (allyProfile != null) {
+                // Control immunity and the extra domain damage reduction are
+                // read from this tick stamp by MatchManager.
+                allyProfile.barrierUntil = now + 80;
+            }
             clearDebuffs(ally);
             SpellVfx.shield(ally, SpellVfx.HOLY, 80);
             level.sendParticles(ParticleTypes.END_ROD,

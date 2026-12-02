@@ -116,6 +116,7 @@
   "hud.arcane_clash.no_class": "未选职业",
   "hud.arcane_clash.closed": "大厅",
   "hud.arcane_clash.mana": "魔力 %s/%s",
+  "hud.arcane_clash.mana_drought_short": "匮乏 %ss",
   "hud.arcane_clash.mana_bar": "%s/%s",
   "hud.arcane_clash.cursed_energy": "咒力 %s/%s",
   "hud.arcane_clash.cursed_energy_bar": "%s/%s",
@@ -413,7 +414,7 @@
   "spell.arcane_clash.finite_incantatem.detail": "驱散魔法，清除友方身上的负面诅咒与持续伤害\n冷却较长；只能清除友方身上效果，不能清除敌方增益",
   "spell.arcane_clash.expecto_patronum.detail": "召唤牡鹿守护神直线冲击，击退黑巫师，驱散诅咒类负面状态，对食死徒伤害加成。",
   "spell.arcane_clash.hermione_barrier": "绝对全域魔法屏障",
-  "spell.arcane_clash.hermione_barrier.detail": "展开 4 秒团队屏障：范围内友军获得 60% 减伤、吸收护盾并清除负面状态。屏障结束后赫敏陷入 8 秒魔力匮乏，技能消耗翻倍。冷却 130 秒。",
+  "spell.arcane_clash.hermione_barrier.detail": "展开 4 秒团队屏障：范围内友军获得 40% 减伤、吸收护盾、持续控制免疫并清除负面状态，受到的领域伤害额外减免 60%。屏障结束后赫敏陷入 8 秒魔力匮乏，技能消耗翻倍。冷却 130 秒。",
   "spell.arcane_clash.hermione_barrier.cast": "%s 展开了绝对全域魔法屏障！",
   "spell.arcane_clash.hermione_barrier.drought": "魔力匮乏：8 秒内技能消耗翻倍。",
 

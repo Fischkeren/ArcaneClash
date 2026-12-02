@@ -107,6 +107,43 @@ public final class CombatHud {
         return current;
     }
 
+    /** Cost multiplier in percent (200 during Hermione's mana drought). */
+    public static int costMultiplierPercent() {
+        CombatSyncPayload current = current();
+        return current == null || current.costMultiplier() <= 0
+                ? 100 : current.costMultiplier();
+    }
+
+    /** Passive cooldown multiplier in percent (85 for Hermione). */
+    public static int cooldownMultiplierPercent() {
+        CombatSyncPayload current = current();
+        return current == null || current.cooldownMultiplier() <= 0
+                ? 100 : current.cooldownMultiplier();
+    }
+
+    /** Remaining mana drought ticks, 0 when not in drought. */
+    public static int droughtRemainingTicks() {
+        CombatSyncPayload current = current();
+        return current == null ? 0 : current.droughtRemaining();
+    }
+
+    /** Displayed resource cost after the server-side multipliers. */
+    public static int effectiveCost(Spell spell) {
+        if (spell == null) {
+            return 0;
+        }
+        return (int) Math.ceil(spell.manaCost() * costMultiplierPercent() / 100.0);
+    }
+
+    /** Displayed cooldown seconds after the passive (ultimates are unchanged). */
+    public static double effectiveCooldownSeconds(Spell spell) {
+        if (spell == null) {
+            return 0.0;
+        }
+        double base = spell.cooldownTicks() / 20.0;
+        return spell.isUltimate() ? base : base * cooldownMultiplierPercent() / 100.0;
+    }
+
     /**
      * The combat HUD is always shown during a match. Before the match it is
      * shown when the admin allows the lobby HUD or pre-match spell casting.
@@ -222,6 +259,8 @@ public final class CombatHud {
                 / (float) CombatTuning.BASE_RESILIENCE, 0.0F, 1.0F);
         float health = Mth.clamp(client.player.getHealth()
                 / client.player.getMaxHealth(), 0.0F, 1.0F);
+        float absorption = Mth.clamp(client.player.getAbsorptionAmount()
+                / client.player.getMaxHealth(), 0.0F, 1.0F);
         float food = Mth.clamp(client.player.getFoodData().getFoodLevel() / 20.0F,
                 0.0F, 1.0F);
         int shieldColor = current.shieldColor() == ShieldColor.RED.ordinal()
@@ -229,8 +268,22 @@ public final class CombatHud {
 
         drawStatusBar(graphics, barX, 30, barW, 3, shield, shieldColor);
         drawStatusBar(graphics, barX, 37, barW, 6, health, 0xFFE04A4A);
+        if (absorption > 0.0F) {
+            drawBarOverlay(graphics, barX, 35, barW, 2, absorption, 0xFFF2C94C);
+        }
         drawStatusBar(graphics, barX, 44, barW, 2, resilience, 0xFF8FA3A5);
         drawStatusBar(graphics, barX, 48, barW, 3, food, 0xFFD8A24A);
+    }
+
+    /** Draws a value over an existing bar without repainting the frame. */
+    private static void drawBarOverlay(GuiGraphics graphics, int x, int y,
+                                       int width, int height, float ratio, int color) {
+        int filled = (int) (width * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (filled <= 0) {
+            return;
+        }
+        graphics.fill(x, y, x + filled, y + height, color);
+        graphics.fill(x, y, x + filled, y + 1, 0x55FFFFFF);
     }
 
     private static void drawStatusBar(GuiGraphics graphics, int x, int y,
@@ -634,6 +687,14 @@ public final class CombatHud {
 
         graphics.drawCenteredString(client.font, Integer.toString(value),
                 centerX, barY - 10, 0xFFFFFFFF);
+
+        int drought = current.droughtRemaining();
+        if (drought > 0) {
+            int seconds = (int) Math.ceil(drought / 20.0);
+            graphics.drawString(client.font, Component.translatable(
+                            "hud.arcane_clash.mana_drought_short", Integer.toString(seconds)),
+                    x + BAR_WIDTH + 8, barY - 2, 0xFFF2C94C);
+        }
     }
 
     private static void drawChannelBar(GuiGraphics graphics, Minecraft client,

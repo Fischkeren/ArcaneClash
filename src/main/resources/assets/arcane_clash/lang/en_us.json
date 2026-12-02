@@ -116,6 +116,7 @@
   "hud.arcane_clash.no_class": "No class",
   "hud.arcane_clash.closed": "Lobby",
   "hud.arcane_clash.mana": "Mana %s/%s",
+  "hud.arcane_clash.mana_drought_short": "Drought %ss",
   "hud.arcane_clash.mana_bar": "%s/%s",
   "hud.arcane_clash.cursed_energy": "Cursed Energy %s/%s",
   "hud.arcane_clash.cursed_energy_bar": "%s/%s",
@@ -413,7 +414,7 @@
   "spell.arcane_clash.finite_incantatem.detail": "Dispel magic: removes curses and damage-over-time effects from allies.\nLong cooldown; only removes effects from allies, not enemy buffs.",
   "spell.arcane_clash.expecto_patronum.detail": "Summons a stag Patronus that charges in a straight line, knocks back dark wizards, dispels curse-type debuffs, and deals bonus damage to Death Eaters.",
   "spell.arcane_clash.hermione_barrier": "Absolute Domain Barrier",
-  "spell.arcane_clash.hermione_barrier.detail": "Raises a 4 second team barrier: allies inside gain 60% damage reduction, absorption and a debuff cleanse. Afterwards Hermione suffers an 8 second mana drought with doubled spell costs. 130 second cooldown.",
+  "spell.arcane_clash.hermione_barrier.detail": "Raises a 4 second team barrier: allies inside gain 40% damage reduction, absorption, continuous control immunity and a debuff cleanse; domain damage is reduced by 60% on top. Afterwards Hermione suffers an 8 second mana drought with doubled spell costs. 130 second cooldown.",
   "spell.arcane_clash.hermione_barrier.cast": "%s raised a full-domain barrier!",
   "spell.arcane_clash.hermione_barrier.drought": "Mana drought: spell costs are doubled for 8 seconds.",
 
