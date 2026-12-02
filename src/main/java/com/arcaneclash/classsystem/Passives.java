@@ -33,12 +33,8 @@ public final class Passives {
         register("ravenclaw_insight", MobEffects.DIG_SPEED, 0);
         register("hufflepuff_loyalty", MobEffects.DAMAGE_RESISTANCE, 0);
         register("bellatrix_frenzy", MobEffects.MOVEMENT_SPEED, 0);
-        register("cedric_hufflepuff_trait", MobEffects.REGENERATION, 0);
-        register("luna_keen_eye", MobEffects.NIGHT_VISION, 0);
         register("snape_potions", MobEffects.DAMAGE_RESISTANCE, 0);
         register("lucius_dueling_reflex", MobEffects.DAMAGE_RESISTANCE, 0);
-        register("barty_disguise", MobEffects.MOVEMENT_SPEED, 0);
-        register("muggle_intuition", MobEffects.DAMAGE_RESISTANCE, 0);
         register("artifact_master", MobEffects.MOVEMENT_SPEED, 0);
         register("yuji_fist", MobEffects.DAMAGE_BOOST, 0);
         register("nobara_resonance", MobEffects.DAMAGE_BOOST, 0);
@@ -58,6 +54,14 @@ public final class Passives {
                 ArcaneClash.id("voldemort_presence")));
         PassiveRegistry.register(new HermioneStudyPassive(
                 ArcaneClash.id("hermione_study")));
+        PassiveRegistry.register(new CedricHufflepuffPassive(
+                ArcaneClash.id("cedric_hufflepuff_trait")));
+        PassiveRegistry.register(new LunaKeenEyePassive(
+                ArcaneClash.id("luna_keen_eye")));
+        PassiveRegistry.register(new BartyDisguisePassive(
+                ArcaneClash.id("barty_disguise")));
+        PassiveRegistry.register(new MuggleIntuitionPassive(
+                ArcaneClash.id("muggle_intuition")));
     }
 
     private static void register(String path, Holder<MobEffect> effect, int amplifier) {
@@ -126,6 +130,90 @@ public final class Passives {
         @Override
         public double cooldownMultiplier() {
             return 0.85;
+        }
+    }
+
+    /** Cedric: regeneration plus a poison/wither cleanse every two seconds. */
+    private record CedricHufflepuffPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
+                    ROUND_DURATION, 0, false, false, true));
+        }
+
+        @Override
+        public void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+            if (now % 40 != 0) {
+                return;
+            }
+            player.removeEffect(MobEffects.POISON);
+            player.removeEffect(MobEffects.WITHER);
+        }
+    }
+
+    /** Luna: night vision plus a periodic reveal of invisible enemies nearby. */
+    private record LunaKeenEyePassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION,
+                    ROUND_DURATION, 0, false, false, true));
+        }
+
+        @Override
+        public void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+            if (now % 20 != 0) {
+                return;
+            }
+            for (ServerPlayer other : player.serverLevel().players()) {
+                if (other == player || other.isSpectator()) {
+                    continue;
+                }
+                if (other.distanceToSqr(player) > 24.0 * 24.0) {
+                    continue;
+                }
+                if (other.hasEffect(MobEffects.INVISIBILITY)) {
+                    other.addEffect(new MobEffectInstance(MobEffects.GLOWING,
+                            40, 0, false, false, true));
+                }
+            }
+        }
+    }
+
+    /** Barty: a chance to vanish in a burst of speed when hit (15s cooldown). */
+    private record BartyDisguisePassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onDamaged(ServerPlayer player, PlayerProfile profile,
+                              net.minecraft.world.damagesource.DamageSource source,
+                              float amount, long now) {
+            if (now < profile.disguiseCooldownUntil) {
+                return;
+            }
+            if (player.getRandom().nextFloat() > 0.35F) {
+                return;
+            }
+            profile.disguiseCooldownUntil = now + 300;
+            player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,
+                    60, 0, false, false, false));
+            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                    60, 0, false, false, true));
+        }
+    }
+
+    /** Jacob: resistance plus immunity to illusion-type effects. */
+    private record MuggleIntuitionPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                    ROUND_DURATION, 0, false, false, true));
+        }
+
+        @Override
+        public void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+            if (now % 20 != 0) {
+                return;
+            }
+            player.removeEffect(MobEffects.CONFUSION);
+            player.removeEffect(MobEffects.BLINDNESS);
         }
     }
 }

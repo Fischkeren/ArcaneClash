@@ -1033,6 +1033,13 @@ public final class MatchManager {
                 // whole duration, which is our "immune to low/mid control".
                 clearBarrierDebuffs(player);
             }
+            if (player != null && now % 10 == 0) {
+                PlayerClass passiveClass = profile.playerClass();
+                Passive passive = passiveClass == null ? null : passiveClass.passive();
+                if (passive != null) {
+                    passive.onTick(player, profile, now);
+                }
+            }
 
             if (now >= profile.stunUntil) {
                 profile.stunTier = 0;
@@ -2234,6 +2241,13 @@ public final class MatchManager {
             applyResilienceHit(serverVictim, victimProfile,
                     resilienceCost, resilienceTier, now);
             interruptChannelOnDamage(serverVictim);
+        }
+        if (victim instanceof ServerPlayer serverVictim) {
+            PlayerClass victimClass = victimProfile.playerClass();
+            Passive victimPassive = victimClass == null ? null : victimClass.passive();
+            if (victimPassive != null) {
+                victimPassive.onDamaged(serverVictim, victimProfile, source, amount, now);
+            }
         }
         spawnMagicHitFlash(victim, source);
         return true;

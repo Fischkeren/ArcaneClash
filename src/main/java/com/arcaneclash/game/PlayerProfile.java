@@ -60,6 +60,8 @@ public final class PlayerProfile {
     public long manaDroughtUntil;
     /** Hermione's team barrier: control immunity and domain damage reduction. */
     public long barrierUntil;
+    /** Barty's disguise cooldown. */
+    public long disguiseCooldownUntil;
     public boolean infinityPassive;
     public int infinityTriggers;
     public long infinityWindowStart;
@@ -215,6 +217,7 @@ public final class PlayerProfile {
         manaDroughtStart = 0L;
         manaDroughtUntil = 0L;
         barrierUntil = 0L;
+        disguiseCooldownUntil = 0L;
         infinityPassive = false;
         infinityTriggers = 0;
         infinityWindowStart = 0L;

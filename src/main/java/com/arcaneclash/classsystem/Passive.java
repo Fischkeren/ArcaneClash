@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 
 /**
  * Class passive. Hooks are intentionally small so content can be added
@@ -27,6 +28,15 @@ public interface Passive {
     /** Multiplier applied to this class' spell cooldowns (1.0 = unchanged). */
     default double cooldownMultiplier() {
         return 1.0;
+    }
+
+    /** Called every server tick for an online participant (gate by `now`). */
+    default void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+    }
+
+    /** Called when this player takes damage that was not fully shielded. */
+    default void onDamaged(ServerPlayer player, PlayerProfile profile,
+                           DamageSource source, float amount, long now) {
     }
 
     default String nameKey() {
