@@ -2,13 +2,19 @@ package com.arcaneclash.classsystem;
 
 import com.arcaneclash.ArcaneClash;
 import com.arcaneclash.entity.NaginiEntity;
+import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.PlayerProfile;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Placeholder passives used by the four Hogwarts house classes. They apply a
@@ -32,19 +38,6 @@ public final class Passives {
         register("slytherin_cunning", MobEffects.MOVEMENT_SPEED, 0);
         register("ravenclaw_insight", MobEffects.DIG_SPEED, 0);
         register("hufflepuff_loyalty", MobEffects.DAMAGE_RESISTANCE, 0);
-        register("bellatrix_frenzy", MobEffects.MOVEMENT_SPEED, 0);
-        register("snape_potions", MobEffects.DAMAGE_RESISTANCE, 0);
-        register("lucius_dueling_reflex", MobEffects.DAMAGE_RESISTANCE, 0);
-        register("artifact_master", MobEffects.MOVEMENT_SPEED, 0);
-        register("yuji_fist", MobEffects.DAMAGE_BOOST, 0);
-        register("nobara_resonance", MobEffects.DAMAGE_BOOST, 0);
-        register("nanami_ratio", MobEffects.DAMAGE_BOOST, 0);
-        register("mahito_soul", MobEffects.MOVEMENT_SPEED, 0);
-        register("sukuna_pressure", MobEffects.DAMAGE_BOOST, 0);
-        register("megumi_shadows", MobEffects.DAMAGE_RESISTANCE, 0);
-        register("hanami_nature", MobEffects.REGENERATION, 0);
-        register("todo_partner", MobEffects.MOVEMENT_SPEED, 0);
-        register("dagon_aquatic", MobEffects.WATER_BREATHING, 0);
 
         PassiveRegistry.register(new PatronusResonancePassive(
                 ArcaneClash.id("harry_patronus_resonance")));
@@ -62,6 +55,32 @@ public final class Passives {
                 ArcaneClash.id("barty_disguise")));
         PassiveRegistry.register(new MuggleIntuitionPassive(
                 ArcaneClash.id("muggle_intuition")));
+        PassiveRegistry.register(new BellatrixSilentCastingPassive(
+                ArcaneClash.id("bellatrix_frenzy")));
+        PassiveRegistry.register(new SnapePotionsPassive(
+                ArcaneClash.id("snape_potions")));
+        PassiveRegistry.register(new LuciusDuelingReflexPassive(
+                ArcaneClash.id("lucius_dueling_reflex")));
+        PassiveRegistry.register(new ArthurArtifactMasterPassive(
+                ArcaneClash.id("artifact_master")));
+        PassiveRegistry.register(new YujiFistPassive(
+                ArcaneClash.id("yuji_fist")));
+        PassiveRegistry.register(new NobaraResonancePassive(
+                ArcaneClash.id("nobara_resonance")));
+        PassiveRegistry.register(new NanamiRatioPassive(
+                ArcaneClash.id("nanami_ratio")));
+        PassiveRegistry.register(new MahitoSoulPassive(
+                ArcaneClash.id("mahito_soul")));
+        PassiveRegistry.register(new SukunaPressurePassive(
+                ArcaneClash.id("sukuna_pressure")));
+        PassiveRegistry.register(new MegumiShadowsPassive(
+                ArcaneClash.id("megumi_shadows")));
+        PassiveRegistry.register(new HanamiNaturePassive(
+                ArcaneClash.id("hanami_nature")));
+        PassiveRegistry.register(new TodoPartnerPassive(
+                ArcaneClash.id("todo_partner")));
+        PassiveRegistry.register(new DagonAquaticPassive(
+                ArcaneClash.id("dagon_aquatic")));
     }
 
     private static void register(String path, Holder<MobEffect> effect, int amplifier) {
@@ -214,6 +233,219 @@ public final class Passives {
             }
             player.removeEffect(MobEffects.CONFUSION);
             player.removeEffect(MobEffects.BLINDNESS);
+        }
+    }
+
+    /** Bellatrix: silent casting grants a short burst of movement. */
+    private record BellatrixSilentCastingPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+            if (now - profile.lastSpellTick > 10) {
+                return;
+            }
+            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                    20, 0, false, false, true));
+        }
+    }
+
+    /** Snape: potions lash back at melee attackers. */
+    private record SnapePotionsPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onDamaged(ServerPlayer player, PlayerProfile profile,
+                              DamageSource source, float amount, long now) {
+            if (now < profile.passiveCooldownUntil) {
+                return;
+            }
+            if (!(source.getEntity() instanceof LivingEntity attacker)) {
+                return;
+            }
+            if (attacker.distanceToSqr(player) > 8.0 * 8.0) {
+                return;
+            }
+            if (player.getRandom().nextFloat() > 0.5F) {
+                return;
+            }
+            profile.passiveCooldownUntil = now + 160;
+            attacker.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
+        }
+    }
+
+    /** Lucius: a duelist's reflex sometimes reflects part of a hit. */
+    private record LuciusDuelingReflexPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onDamaged(ServerPlayer player, PlayerProfile profile,
+                              DamageSource source, float amount, long now) {
+            if (now < profile.passiveCooldownUntil) {
+                return;
+            }
+            if (!(source.getEntity() instanceof LivingEntity attacker)) {
+                return;
+            }
+            if (player.getRandom().nextFloat() > 0.3F) {
+                return;
+            }
+            profile.passiveCooldownUntil = now + 200;
+            attacker.hurt(player.damageSources().indirectMagic(player, player), 2.0F);
+        }
+    }
+
+    /** Arthur: reworked gear comes off cooldown faster. */
+    private record ArthurArtifactMasterPassive(ResourceLocation id) implements Passive {
+        @Override
+        public double cooldownMultiplier() {
+            return 0.85;
+        }
+    }
+
+    /** Yuji: hardened fists occasionally land an extra point of damage. */
+    private record YujiFistPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onHit(ServerPlayer attacker, PlayerProfile profile,
+                          LivingEntity victim, DamageSource source, float amount, long now) {
+            if (!source.is(DamageTypes.PLAYER_ATTACK)) {
+                return;
+            }
+            if (attacker.getRandom().nextFloat() > 0.2F) {
+                return;
+            }
+            victim.hurt(attacker.damageSources().generic(), 1.0F);
+        }
+    }
+
+    /** Nobara: nails resonate with already-eroded targets. */
+    private record NobaraResonancePassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onHit(ServerPlayer attacker, PlayerProfile profile,
+                          LivingEntity victim, DamageSource source, float amount, long now) {
+            if (!victim.hasEffect(MobEffects.WITHER)) {
+                return;
+            }
+            victim.hurt(attacker.damageSources().generic(), 2.0F);
+        }
+    }
+
+    /** Nanami: melee strikes always find the 7:3 weak point. */
+    private record NanamiRatioPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onHit(ServerPlayer attacker, PlayerProfile profile,
+                          LivingEntity victim, DamageSource source, float amount, long now) {
+            if (!source.is(DamageTypes.PLAYER_ATTACK)) {
+                return;
+            }
+            victim.hurt(attacker.damageSources().generic(), 1.5F);
+        }
+    }
+
+    /** Mahito: reshaping a soul in return for being hit. */
+    private record MahitoSoulPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onDamaged(ServerPlayer player, PlayerProfile profile,
+                              DamageSource source, float amount, long now) {
+            if (now < profile.passiveCooldownUntil) {
+                return;
+            }
+            if (!(source.getEntity() instanceof LivingEntity attacker)) {
+                return;
+            }
+            if (player.getRandom().nextFloat() > 0.25F) {
+                return;
+            }
+            profile.passiveCooldownUntil = now + 240;
+            attacker.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 60, 0));
+            attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
+        }
+    }
+
+    /** Sukuna: pressure cuts shields, at the cost of his own flesh. */
+    private record SukunaPressurePassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onHit(ServerPlayer attacker, PlayerProfile profile,
+                          LivingEntity victim, DamageSource source, float amount, long now) {
+            if (!source.is(DamageTypes.PLAYER_ATTACK)) {
+                return;
+            }
+            if (!(victim instanceof ServerPlayer other)) {
+                return;
+            }
+            PlayerProfile otherProfile = MatchManager.INSTANCE.profile(other);
+            if (otherProfile == null || otherProfile.shield <= 0.0) {
+                return;
+            }
+            victim.hurt(attacker.damageSources().generic(), 2.0F);
+            attacker.hurt(attacker.damageSources().generic(), 1.0F);
+        }
+    }
+
+    /** Megumi: a shadow shikigami retaliates when he is struck. */
+    private record MegumiShadowsPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onDamaged(ServerPlayer player, PlayerProfile profile,
+                              DamageSource source, float amount, long now) {
+            if (now < profile.passiveCooldownUntil) {
+                return;
+            }
+            if (!(source.getEntity() instanceof LivingEntity attacker)) {
+                return;
+            }
+            if (player.getRandom().nextFloat() > 0.3F) {
+                return;
+            }
+            profile.passiveCooldownUntil = now + 200;
+            attacker.hurt(player.damageSources().indirectMagic(player, player), 2.0F);
+        }
+    }
+
+    /** Hanami: rooted in nature, slowly blooms back to health. */
+    private record HanamiNaturePassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+            if (now % 40 != 0 || player.getHealth() >= player.getMaxHealth()) {
+                return;
+            }
+            var below = player.serverLevel().getBlockState(player.blockPosition().below());
+            if (below.is(Blocks.GRASS_BLOCK) || below.is(Blocks.DIRT)
+                    || below.is(Blocks.MOSS_BLOCK) || below.is(BlockTags.LEAVES)) {
+                player.heal(1.0F);
+            }
+        }
+    }
+
+    /** Todo: fights faster while a partner is nearby. */
+    private record TodoPartnerPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+            if (now % 20 != 0 || profile.team == null) {
+                return;
+            }
+            for (ServerPlayer other : player.serverLevel().players()) {
+                if (other == player) {
+                    continue;
+                }
+                PlayerProfile otherProfile = MatchManager.INSTANCE.profile(other);
+                if (otherProfile == null || otherProfile.team != profile.team) {
+                    continue;
+                }
+                if (other.distanceToSqr(player) > 8.0 * 8.0) {
+                    continue;
+                }
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                        30, 0, false, false, true));
+                return;
+            }
+        }
+    }
+
+    /** Dagon: the sea is his home ground. */
+    private record DagonAquaticPassive(ResourceLocation id) implements Passive {
+        @Override
+        public void onTick(ServerPlayer player, PlayerProfile profile, long now) {
+            if (now % 20 != 0 || !player.isInWater()) {
+                return;
+            }
+            player.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE,
+                    60, 0, false, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING,
+                    60, 0, false, false, true));
         }
     }
 }

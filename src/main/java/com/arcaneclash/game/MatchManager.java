@@ -2242,6 +2242,13 @@ public final class MatchManager {
                     resilienceCost, resilienceTier, now);
             interruptChannelOnDamage(serverVictim);
         }
+        if (attacker != null && attackerProfile != null) {
+            PlayerClass attackerClass = attackerProfile.playerClass();
+            Passive attackerPassive = attackerClass == null ? null : attackerClass.passive();
+            if (attackerPassive != null) {
+                attackerPassive.onHit(attacker, attackerProfile, victim, source, amount, now);
+            }
+        }
         if (victim instanceof ServerPlayer serverVictim) {
             PlayerClass victimClass = victimProfile.playerClass();
             Passive victimPassive = victimClass == null ? null : victimClass.passive();

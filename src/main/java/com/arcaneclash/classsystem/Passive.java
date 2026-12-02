@@ -39,6 +39,12 @@ public interface Passive {
                            DamageSource source, float amount, long now) {
     }
 
+    /** Called when this player lands damage on a living target. */
+    default void onHit(ServerPlayer attacker, PlayerProfile profile,
+                       net.minecraft.world.entity.LivingEntity victim,
+                       DamageSource source, float amount, long now) {
+    }
+
     default String nameKey() {
         return "passive." + id().getNamespace() + "." + id().getPath();
     }

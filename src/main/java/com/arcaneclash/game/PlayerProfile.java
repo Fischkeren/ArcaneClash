@@ -62,6 +62,8 @@ public final class PlayerProfile {
     public long barrierUntil;
     /** Barty's disguise cooldown. */
     public long disguiseCooldownUntil;
+    /** Shared cooldown for trigger-style passives (one class per player). */
+    public long passiveCooldownUntil;
     public boolean infinityPassive;
     public int infinityTriggers;
     public long infinityWindowStart;
@@ -218,6 +220,7 @@ public final class PlayerProfile {
         manaDroughtUntil = 0L;
         barrierUntil = 0L;
         disguiseCooldownUntil = 0L;
+        passiveCooldownUntil = 0L;
         infinityPassive = false;
         infinityTriggers = 0;
         infinityWindowStart = 0L;
