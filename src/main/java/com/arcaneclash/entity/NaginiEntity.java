@@ -272,6 +272,13 @@ public class NaginiEntity extends Mob implements GeoEntity {
             idle(owner);
             return;
         }
+        if (owner.isShiftKeyDown()) {
+            // Sneaking recalls the familiar: it drops any target and hovers
+            // inside the owner's ring until the owner stands up again.
+            target = null;
+            idle(owner);
+            return;
+        }
 
         if (target != null && (!target.isAlive() || target.isRemoved()
                 || target.level() != level() || distanceToSqr(target) > 40.0 * 40.0)) {
@@ -451,6 +458,7 @@ public class NaginiEntity extends Mob implements GeoEntity {
     public void die(DamageSource source) {
         super.die(source);
         if (!level().isClientSide) {
+            playSound(SoundEvents.SILVERFISH_DEATH, 1.0F, 0.7F);
             MatchManager.INSTANCE.onNaginiKilled(this);
         }
     }
