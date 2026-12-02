@@ -85,9 +85,15 @@ public final class SpellTags {
         tag("arthur_tape", SpellTag.UTILITY);
         tag("arthur_car_charge", SpellTag.DAMAGE);
         tag("arthur_wrench", SpellTag.UTILITY);
+        tag("yuji_heavy_strike", SpellTag.DAMAGE);
+        tag("nobara_straw_doll", SpellTag.DAMAGE);
+        tag("nanami_ratio_technique", SpellTag.DAMAGE);
+        tag("mahito_idle_transfiguration", SpellTag.CONTROL);
+        tag("sukuna_dismantle", SpellTag.DAMAGE);
 
         interaction("avada_kedavra", ShieldInteraction.SHATTER);
         interaction("black_flash", ShieldInteraction.PENETRATE);
+        interaction("sukuna_dismantle", ShieldInteraction.PENETRATE);
 
         // Basic spells remain castable while under Obliviate-style silence.
         base("alohomora");

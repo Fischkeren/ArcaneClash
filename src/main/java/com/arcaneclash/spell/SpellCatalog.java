@@ -171,6 +171,18 @@ public final class SpellCatalog {
                 SpellCatalog::castDagonTide);
         registerClass("dagon_water_pressure", 30, 320, "dagon",
                 SpellCatalog::castDagonWaterPressure);
+        // Signature basic techniques that give the shared-pool characters an
+        // identity of their own (docs/balance_v1.1.md 3.2).
+        registerClass("yuji_heavy_strike", 15, 120, "yuji_itadori",
+                SpellCatalog::castYujiHeavyStrike);
+        registerClass("nobara_straw_doll", 18, 160, "nobara_kugisaki",
+                SpellCatalog::castNobaraStrawDoll);
+        registerClass("nanami_ratio_technique", 20, 180, "kento_nanami",
+                SpellCatalog::castNanamiRatioTechnique);
+        registerClass("mahito_idle_transfiguration", 22, 200, "mahito",
+                SpellCatalog::castMahitoIdleTransfiguration);
+        registerClass("sukuna_dismantle", 25, 220, "ryomen_sukuna",
+                SpellCatalog::castSukunaDismantle);
         registerClassUltimate("dagon_ultimate", 55, 3600, 40, 10,
                 "dagon", SpellCatalog::castDagonUltimate);
 
@@ -247,7 +259,12 @@ public final class SpellCatalog {
                 ArcaneClash.id("hanami_flower_field"),
                 ArcaneClash.id("todo_boogie_woogie"),
                 ArcaneClash.id("dagon_tide"),
-                ArcaneClash.id("dagon_water_pressure")
+                ArcaneClash.id("dagon_water_pressure"),
+                ArcaneClash.id("yuji_heavy_strike"),
+                ArcaneClash.id("nobara_straw_doll"),
+                ArcaneClash.id("nanami_ratio_technique"),
+                ArcaneClash.id("mahito_idle_transfiguration"),
+                ArcaneClash.id("sukuna_dismantle")
         )));
         SpellPoolRegistry.register(new SpellPool(ArcaneClash.id("muggle"),
                 Faction.MUGGLE, List.of(
@@ -2023,6 +2040,138 @@ public final class SpellCatalog {
         }
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 0.9F);
+    }
+
+    // ------------------------------------------------------------------
+    // Character signature basics (docs/balance_v1.1.md 3.2)
+    // ------------------------------------------------------------------
+
+    /** Yuji: close-range cursed-energy strike; Black Flash refunds and resets it. */
+    private static void castYujiHeavyStrike(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 3.6);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 3.6);
+        SpellVfx.impact(level, center, 1.5, SpellVfx.CRIMSON, 12);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        boolean guaranteed = profile.blackFlashCharges > 0;
+        boolean blackFlash = guaranteed
+                || caster.getRandom().nextFloat() < CombatTuning.BLACK_FLASH_CHANCE;
+        target.hurt(level.damageSources().indirectMagic(caster, caster), 5.0F);
+        if (!blackFlash) {
+            return;
+        }
+        BlackFlash.spawnEffect(target);
+        if (target.isAlive()) {
+            target.invulnerableTime = 0;
+            target.hurt(level.damageSources().generic(), 7.5F);
+        }
+        if (guaranteed) {
+            profile.blackFlashCharges--;
+            if (profile.blackFlashCharges == 0) {
+                Spell ultimate = profile.playerClass() == null
+                        ? null : profile.playerClass().ultimate();
+                if (ultimate != null) {
+                    profile.cooldowns.put(ultimate.id(),
+                            level.getGameTime() + profile.cooldownTicks(ultimate));
+                }
+            }
+        }
+        // Black Flash refills cursed energy and refreshes this technique.
+        profile.mana = profile.maxResource();
+        profile.cooldowns.remove(ArcaneClash.id("yuji_heavy_strike"));
+    }
+
+    /** Nobara: straw-doll nail that erodes the target; already-eroded targets take more. */
+    private static void castNobaraStrawDoll(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 20.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 20.0);
+        SpellVfx.beam(caster, end, SpellVfx.CRIMSON);
+        SpellVfx.nails(caster, end, 0.9, SpellVfx.CRIMSON, 18);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        boolean eroded = target.hasEffect(MobEffects.WITHER);
+        target.hurt(level.damageSources().indirectMagic(caster, caster),
+                eroded ? 6.0F : 4.0F);
+        target.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, 0));
+        target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0));
+        level.sendParticles(ParticleTypes.CRIT,
+                target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(),
+                18, 0.35, 0.4, 0.35, 0.1);
+    }
+
+    /** Nanami: 7:3 slash; bonus damage on unshielded targets, weak against shields. */
+    private static void castNanamiRatioTechnique(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 14.0);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 14.0);
+        SpellVfx.ratioSlash(caster, center, 1.0, SpellVfx.GOLD, 14);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        float damage = 4.0F;
+        boolean shielded = target instanceof ServerPlayer other
+                && MatchManager.INSTANCE.profile(other) != null
+                && MatchManager.INSTANCE.profile(other).shield > 0.0;
+        if (!shielded) {
+            damage += Math.min(4.0F, target.getMaxHealth() * 0.15F);
+        }
+        target.hurt(level.damageSources().indirectMagic(caster, caster), damage);
+        level.sendParticles(ParticleTypes.SWEEP_ATTACK,
+                target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(),
+                6, 0.2, 0.3, 0.2, 0.02);
+        level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 1.1F);
+    }
+
+    /** Mahito: idle transfiguration touch; short damage plus a control debuff mix. */
+    private static void castMahitoIdleTransfiguration(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 3.5);
+        Vec3 center = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 3.5);
+        SpellVfx.hands(level, center, 1.1, SpellVfx.VIOLET, 16);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        target.hurt(level.damageSources().indirectMagic(caster, caster), 2.0F);
+        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
+        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0));
+        target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0));
+        level.sendParticles(ParticleTypes.SOUL,
+                target.getX(), target.getY() + 1.0, target.getZ(),
+                20, 0.4, 0.6, 0.4, 0.02);
+    }
+
+    /** Sukuna: dismantling slash that cuts through shields (see SpellTags). */
+    private static void castSukunaDismantle(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        LivingEntity target = SpellTargeting.raycastEntity(caster, 16.0);
+        Vec3 end = target != null
+                ? SpellTargeting.centerOf(target)
+                : SpellTargeting.aimEnd(caster, 16.0);
+        SpellVfx.beam(caster, end, SpellVfx.CRIMSON, 10);
+        SpellVfx.impact(level, end, 1.8, SpellVfx.CRIMSON, 12);
+        if (target == null || SpellTargeting.isAlly(caster, target)) {
+            return;
+        }
+        target.hurt(level.damageSources().indirectMagic(caster, caster), 6.0F);
+        target.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
+        level.sendParticles(ParticleTypes.CRIT,
+                target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(),
+                24, 0.4, 0.5, 0.4, 0.12);
+        level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.2F, 0.7F);
     }
 
     // ------------------------------------------------------------------

@@ -66,24 +66,24 @@ public final class ClassCatalog {
         // Jujutsu Kaisen crossover characters (shared cursed-energy technique pool).
         register("yuji_itadori", Faction.JUJUTSU, House.NONE, ChatFormatting.RED,
                 110, 11.0, "yuji_fist", "yuji_ultimate",
-                List.of("cursed_energy_reinforcement", "cursed_energy_discharge",
+                List.of("yuji_heavy_strike", "cursed_energy_reinforcement",
                         "simple_domain", "reverse_cursed_technique"));
         register("nobara_kugisaki", Faction.JUJUTSU, House.NONE, ChatFormatting.LIGHT_PURPLE,
                 100, 10.0, "nobara_resonance", "nobara_ultimate",
-                List.of("cursed_energy_discharge", "cursed_energy_reinforcement",
-                        "simple_domain", "reverse_cursed_technique"));
+                List.of("nobara_straw_doll", "cursed_energy_discharge",
+                        "cursed_energy_reinforcement", "simple_domain"));
         register("kento_nanami", Faction.JUJUTSU, House.NONE, ChatFormatting.YELLOW,
                 110, 11.0, "nanami_ratio", "nanami_ultimate",
-                List.of("cursed_energy_reinforcement", "cursed_energy_discharge",
-                        "simple_domain", "reverse_cursed_technique"));
+                List.of("nanami_ratio_technique", "cursed_energy_reinforcement",
+                        "cursed_energy_discharge", "simple_domain"));
         register("mahito", Faction.JUJUTSU, House.NONE, ChatFormatting.DARK_PURPLE,
                 100, 10.0, "mahito_soul", "mahito_ultimate",
-                List.of("cursed_energy_reinforcement", "cursed_energy_discharge",
-                        "simple_domain", "reverse_cursed_technique"));
+                List.of("mahito_idle_transfiguration", "cursed_energy_reinforcement",
+                        "cursed_energy_discharge", "simple_domain"));
         register("ryomen_sukuna", Faction.JUJUTSU, House.NONE, ChatFormatting.DARK_RED,
                 100, 7.0, "sukuna_pressure", "sukuna_ultimate",
-                List.of("cursed_energy_reinforcement", "cursed_energy_discharge",
-                        "simple_domain", "reverse_cursed_technique"));
+                List.of("sukuna_dismantle", "cursed_energy_reinforcement",
+                        "cursed_energy_discharge", "simple_domain"));
 
         // P3 jujutsu characters.
         register("gojo_satoru", Faction.JUJUTSU, House.NONE, ChatFormatting.AQUA,
