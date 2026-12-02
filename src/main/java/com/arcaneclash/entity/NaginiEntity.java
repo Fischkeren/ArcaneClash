@@ -84,6 +84,8 @@ public class NaginiEntity extends Mob implements GeoEntity {
     private static final int IDLE_ANCHOR_REFRESH_TICKS = 80;
     private static final int BITE_COOLDOWN_TICKS = 20;
     private static final int REPATH_INTERVAL_TICKS = 10;
+    /** How long the owner keeps the resistance rider while the familiar lives. */
+    private static final int RESISTANCE_DURATION_TICKS = 24_000;
 
     private static boolean initialized;
 
@@ -143,6 +145,9 @@ public class NaginiEntity extends Mob implements GeoEntity {
         level.sendParticles(ParticleTypes.WITCH, spawn.x, spawn.y + 0.3, spawn.z,
                 24, 0.4, 0.3, 0.4, 0.02);
         nagini.playSound(SoundEvents.EVOKER_CAST_SPELL, 0.6F, 0.6F);
+        // Resistance rider: it only lasts as long as the familiar is alive.
+        owner.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                RESISTANCE_DURATION_TICKS, 0, false, false, true));
         return nagini;
     }
 
@@ -155,6 +160,8 @@ public class NaginiEntity extends Mob implements GeoEntity {
         for (NaginiEntity nagini : level.getEntities(NAGINI_TEST, area, snake -> snake.isOwnedBy(owner))) {
             nagini.discard();
         }
+        // Losing the familiar also drops the resistance rider.
+        owner.removeEffect(MobEffects.DAMAGE_RESISTANCE);
     }
 
     /** Removes every snake in every level (match reset / server stop). */

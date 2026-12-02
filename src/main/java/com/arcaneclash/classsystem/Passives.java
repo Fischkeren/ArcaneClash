@@ -107,15 +107,13 @@ public final class Passives {
 
     /**
      * Voldemort's Parseltongue. The familiar is summoned at the start of every
-     * round; the resistance rider is the existing placeholder effect and is
-     * kept until the round-scoped backslash rules are implemented.
+     * round and grants the resistance rider only while it is alive; the rider
+     * is applied and removed by NaginiEntity's summon/death hooks.
      */
     private record VoldemortPresencePassive(ResourceLocation id) implements Passive {
         @Override
         public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
             NaginiEntity.summonFor(player);
-            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
-                    ROUND_DURATION, 0, false, false, true));
         }
     }
 }
