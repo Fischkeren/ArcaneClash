@@ -4,6 +4,7 @@ import com.arcaneclash.ArcaneClash;
 import com.arcaneclash.game.GamePhase;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.PlayerProfile;
+import com.arcaneclash.sound.ModSounds;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -16,7 +17,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -144,7 +144,7 @@ public class NaginiEntity extends Mob implements GeoEntity {
         level.addFreshEntity(nagini);
         level.sendParticles(ParticleTypes.WITCH, spawn.x, spawn.y + 0.3, spawn.z,
                 24, 0.4, 0.3, 0.4, 0.02);
-        nagini.playSound(SoundEvents.EVOKER_CAST_SPELL, 0.6F, 0.6F);
+        nagini.playSound(ModSounds.NAGINI_SUMMON, 1.0F, 1.0F);
         // Resistance rider: it only lasts as long as the familiar is alive.
         owner.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
                 RESISTANCE_DURATION_TICKS, 0, false, false, true));
@@ -395,7 +395,7 @@ public class NaginiEntity extends Mob implements GeoEntity {
             // A short glow lets Voldemort track whoever the snake is biting.
             prey.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0));
         }
-        playSound(SoundEvents.SILVERFISH_AMBIENT, 0.7F, 0.8F);
+        playSound(ModSounds.NAGINI_BITE, 0.9F, 1.0F);
         if (level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.CRIT,
                     prey.getX(), prey.getY() + prey.getBbHeight() * 0.5, prey.getZ(),
@@ -458,7 +458,7 @@ public class NaginiEntity extends Mob implements GeoEntity {
     public void die(DamageSource source) {
         super.die(source);
         if (!level().isClientSide) {
-            playSound(SoundEvents.SILVERFISH_DEATH, 1.0F, 0.7F);
+            playSound(ModSounds.NAGINI_DEATH, 1.0F, 1.0F);
             MatchManager.INSTANCE.onNaginiKilled(this);
         }
     }

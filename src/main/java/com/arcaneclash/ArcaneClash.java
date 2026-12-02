@@ -15,6 +15,7 @@ import com.arcaneclash.item.AdminItems;
 import com.arcaneclash.item.WandItems;
 import com.arcaneclash.map.ServerMapStore;
 import com.arcaneclash.net.ModNetworking;
+import com.arcaneclash.sound.ModSounds;
 import com.arcaneclash.spell.SpellCatalog;
 import com.arcaneclash.spell.SpellRegistry;
 import net.fabricmc.api.ModInitializer;
@@ -43,6 +44,7 @@ public final class ArcaneClash implements ModInitializer {
         ModBlocks.init();
         AdminItems.init();
         WandItems.init();
+        ModSounds.init();
         SpellCatalog.init();
         Passives.init();
         ClassCatalog.init();

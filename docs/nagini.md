@@ -91,10 +91,20 @@ python tools/build_nagini_assets.py
 | 重召 | 死亡后 **45 秒**自动重召；仅在对局进行中、主人存活时计时 |
 | 血条 | 蛇头顶显示血条，随生命值实时变化 |
 | 潜行召回 | 主人潜行时蛇放弃目标、回到主人身边；松开后恢复索敌 |
-| 音效 | 召唤 / 咬击 / 死亡使用原版音效（蠹虫系，调整音高），暂未替换为专属 ogg |
+| 音效 | 召唤 / 咬击 / 死亡使用**自制 OGG 音效**（见下方来源，均为 CC0） |
+
+## 音效来源
+
+| 用途 | 文件 | 来源 | 许可 |
+|---|---|---|---|
+| 召唤 | `sounds/nagini_summon.ogg`（1.2s） | [Magic Spell 02](https://freesound.org/s/455205/) by LilMati | CC0 |
+| 咬击 | `sounds/nagini_bite.ogg`（0.6s） | [Snake Hiss](https://freesound.org/s/553374/) by xoiziox（截取） | CC0 |
+| 死亡 | `sounds/nagini_death.ogg`（0.9s） | [monster_sound_medium_death](https://freesound.org/s/559621/) by Leadstarson | CC0 |
+
+三条音效都用了 ffmpeg 截短、单声道 44.1kHz、Vorbis q5 重新编码；CC0 不要求署名，这里记录仅为可追溯。
 
 ## 下一阶段（尚未实现）
 
 - 击杀播报增强、屠蛇者增益
-- 专属音效资源（`.ogg`）与召唤特效打磨
+- 召唤特效打磨（音效已补齐）
 - 多蛇上限 / 团队共享限制

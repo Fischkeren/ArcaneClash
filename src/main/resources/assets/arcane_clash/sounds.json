@@ -1,0 +1,29 @@
+{
+  "nagini_summon": {
+    "sounds": [
+      {
+        "name": "nagini_summon",
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
+  },
+  "nagini_bite": {
+    "sounds": [
+      {
+        "name": "nagini_bite",
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
+  },
+  "nagini_death": {
+    "sounds": [
+      {
+        "name": "nagini_death",
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
+  }
+}
