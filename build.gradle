@@ -143,6 +143,9 @@ dependencies {
 	// Iris 1.8.14-beta.1 requires Sodium 0.8.x. Disabled: its LevelRenderer mixin
 	// crashes in the dev environment (fabric-loader null mixin descriptor NPE).
 	// modImplementation "maven.modrinth:iris:1.8.14-beta.1+1.21.1-fabric"
+
+	testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.10.2"
 }
 
 processResources {
@@ -165,6 +168,10 @@ java {
 	withSourcesJar()
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21
+}
+
+test {
+	useJUnitPlatform()
 }
 
 jar {
