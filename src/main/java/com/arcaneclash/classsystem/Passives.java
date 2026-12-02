@@ -32,7 +32,6 @@ public final class Passives {
         register("slytherin_cunning", MobEffects.MOVEMENT_SPEED, 0);
         register("ravenclaw_insight", MobEffects.DIG_SPEED, 0);
         register("hufflepuff_loyalty", MobEffects.DAMAGE_RESISTANCE, 0);
-        register("voldemort_presence", MobEffects.DAMAGE_RESISTANCE, 0);
         register("bellatrix_frenzy", MobEffects.MOVEMENT_SPEED, 0);
         register("cedric_hufflepuff_trait", MobEffects.REGENERATION, 0);
         register("luna_keen_eye", MobEffects.NIGHT_VISION, 0);
