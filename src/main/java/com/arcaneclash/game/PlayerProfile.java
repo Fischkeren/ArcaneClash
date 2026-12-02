@@ -1,7 +1,9 @@
 package com.arcaneclash.game;
 
 import com.arcaneclash.classsystem.ClassRegistry;
+import com.arcaneclash.classsystem.Passive;
 import com.arcaneclash.classsystem.PlayerClass;
+import com.arcaneclash.spell.Spell;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,6 +53,11 @@ public final class PlayerProfile {
     public long silenceUntil;
     public long domainLockUntil;
     public long manaRegenBlockUntil;
+    /** Resource actually paid for the current spell (for interrupt refunds). */
+    public int lastSpellCost;
+    /** Hermione's ultimate: costs are doubled between these two ticks. */
+    public long manaDroughtStart;
+    public long manaDroughtUntil;
     public boolean infinityPassive;
     public int infinityTriggers;
     public long infinityWindowStart;
@@ -95,6 +102,33 @@ public final class PlayerProfile {
     public ResourceKind resourceKind() {
         PlayerClass playerClass = playerClass();
         return playerClass == null ? ResourceKind.NONE : playerClass.faction().resource();
+    }
+
+    /** Resource cost of {@code spell} after drought-style multipliers. */
+    public int spellCost(Spell spell, long now) {
+        if (spell == null) {
+            return 0;
+        }
+        double multiplier = isManaDrought(now) ? 2.0 : 1.0;
+        return (int) Math.max(0L, Math.round(spell.manaCost() * multiplier));
+    }
+
+    /** True during Hermione's post-barrier mana drought. */
+    public boolean isManaDrought(long now) {
+        return now >= manaDroughtStart && now < manaDroughtUntil;
+    }
+
+    /** Spell cooldown in ticks after passive modifiers (Hermione's Studious). */
+    public long cooldownTicks(Spell spell) {
+        if (spell == null) {
+            return 0L;
+        }
+        if (spell.isUltimate()) {
+            return Math.max(1L, spell.cooldownTicks());
+        }
+        Passive passive = playerClass() == null ? null : playerClass().passive();
+        double multiplier = passive == null ? 1.0 : passive.cooldownMultiplier();
+        return Math.max(1L, Math.round(spell.cooldownTicks() * multiplier));
     }
 
     public boolean hasResource() {
@@ -176,6 +210,8 @@ public final class PlayerProfile {
         silenceUntil = 0L;
         domainLockUntil = 0L;
         manaRegenBlockUntil = 0L;
+        manaDroughtStart = 0L;
+        manaDroughtUntil = 0L;
         infinityPassive = false;
         infinityTriggers = 0;
         infinityWindowStart = 0L;

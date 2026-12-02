@@ -214,7 +214,7 @@ public final class ModNetworking {
             Spell spell = SpellRegistry.get(profile.loadout.get(slot));
             if (spell != null) {
                 long remaining = profile.cooldowns.getOrDefault(spell.id(), 0L) - now;
-                cooldowns[slot] = (int) Math.max(0, Math.min(spell.cooldownTicks(), remaining));
+                cooldowns[slot] = (int) Math.max(0, Math.min(profile.cooldownTicks(spell), remaining));
             }
         }
 
@@ -222,7 +222,7 @@ public final class ModNetworking {
             Spell ultimate = playerClass.ultimate();
             if (ultimate != null) {
                 long remaining = profile.cooldowns.getOrDefault(ultimate.id(), 0L) - now;
-                cooldowns[4] = (int) Math.max(0, Math.min(ultimate.cooldownTicks(), remaining));
+                cooldowns[4] = (int) Math.max(0, Math.min(profile.cooldownTicks(ultimate), remaining));
             }
         }
 

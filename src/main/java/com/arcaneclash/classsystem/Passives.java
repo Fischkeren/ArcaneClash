@@ -56,6 +56,8 @@ public final class Passives {
                 ArcaneClash.id("gojo_infinity")));
         PassiveRegistry.register(new VoldemortPresencePassive(
                 ArcaneClash.id("voldemort_presence")));
+        PassiveRegistry.register(new HermioneStudyPassive(
+                ArcaneClash.id("hermione_study")));
     }
 
     private static void register(String path, Holder<MobEffect> effect, int amplifier) {
@@ -113,6 +115,17 @@ public final class Passives {
         @Override
         public void onRoundStart(ServerPlayer player, PlayerProfile profile) {
             NaginiEntity.summonFor(player);
+        }
+    }
+
+    /**
+     * Hermione's Studious: her spell cooldowns are 15% shorter than the shared
+     * pool values, which is what makes her the sustained caster of the roster.
+     */
+    private record HermioneStudyPassive(ResourceLocation id) implements Passive {
+        @Override
+        public double cooldownMultiplier() {
+            return 0.85;
         }
     }
 }

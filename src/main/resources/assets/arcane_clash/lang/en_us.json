@@ -239,6 +239,10 @@
   "class.arcane_clash.harry_potter.desc": "A mobile duelist and diver, specialised against dark magic. Average sustained damage; weak potions and wards.",
   "passive.arcane_clash.harry_patronus_resonance": "Patronus Resonance",
   "passive.arcane_clash.harry_patronus_resonance.desc": "Higher resistance to dark magic: Resistance I for the round and 30% less post-shield killing-curse damage.",
+  "class.arcane_clash.hermione_granger": "Hermione Granger",
+  "class.arcane_clash.hermione_granger.desc": "Studious support caster. Short cooldowns and a team barrier, but a harsh mana drought after her ultimate.",
+  "passive.arcane_clash.hermione_study": "Studious",
+  "passive.arcane_clash.hermione_study.desc": "All of her spell cooldowns are 15% shorter.",
   "spell.arcane_clash.expecto_patronum": "Expecto Patronum",
 
   "class.arcane_clash.cedric_digory": "Cedric Diggory",
@@ -408,6 +412,10 @@
   "spell.arcane_clash.alohomora.detail": "Unlocking magic: opens locked mechanisms and magic traps.\nOnly works on mechanisms and traps, not players; upgrades shorten unlock time.",
   "spell.arcane_clash.finite_incantatem.detail": "Dispel magic: removes curses and damage-over-time effects from allies.\nLong cooldown; only removes effects from allies, not enemy buffs.",
   "spell.arcane_clash.expecto_patronum.detail": "Summons a stag Patronus that charges in a straight line, knocks back dark wizards, dispels curse-type debuffs, and deals bonus damage to Death Eaters.",
+  "spell.arcane_clash.hermione_barrier": "Absolute Domain Barrier",
+  "spell.arcane_clash.hermione_barrier.detail": "Raises a 4 second team barrier: allies inside gain 60% damage reduction, absorption and a debuff cleanse. Afterwards Hermione suffers an 8 second mana drought with doubled spell costs. 130 second cooldown.",
+  "spell.arcane_clash.hermione_barrier.cast": "%s raised a full-domain barrier!",
+  "spell.arcane_clash.hermione_barrier.drought": "Mana drought: spell costs are doubled for 8 seconds.",
 
   "spell.arcane_clash.cursed_energy_reinforcement.detail": "Basic cursed energy operation. Coats the body or weapon to boost melee damage, defence and hit-stun resistance; does not depend on an innate technique and still works after being disarmed. The cost is continuous cursed energy drain, and high-intensity reinforcement accelerates depletion.\nLow base cost, good for sustained use; upgrades branch into Attack Reinforcement (more damage, less defence) or Defence Reinforcement (more mitigation, slightly slower movement). You cannot have both.\nPrerequisite: none.",
   "spell.arcane_clash.cursed_energy_discharge.detail": "Basic ranged attack. Fires cursed energy from the palm or fingertips as an impact, propulsion or simple barrage; lower damage than technique skills, but with a very short cooldown. It is the crossover character's basic attack without a wand.\nLow single-hit damage, medium range; upgrades to Spread Discharge (wider area, lower single-target damage) or Focused Discharge (longer range, stricter aim). Weak against shield charms and does not benefit from the Curse King's penetration/reflection rules.\nPrerequisite: none.",

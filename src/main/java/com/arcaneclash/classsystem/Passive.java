@@ -24,6 +24,11 @@ public interface Passive {
         return 1.0;
     }
 
+    /** Multiplier applied to this class' spell cooldowns (1.0 = unchanged). */
+    default double cooldownMultiplier() {
+        return 1.0;
+    }
+
     default String nameKey() {
         return "passive." + id().getNamespace() + "." + id().getPath();
     }

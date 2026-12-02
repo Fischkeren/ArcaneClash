@@ -99,6 +99,8 @@ public final class SpellCatalog {
                 SpellCatalog::castBellatrixUltimate);
         registerUltimate("expecto_patronum", 55, 2800, 40, 8,
                 SpellCatalog::castExpectoPatronum);
+        registerUltimate("hermione_barrier", 100, 2600, 40, 10,
+                SpellCatalog::castHermioneBarrier);
         registerUltimate("cedric_ultimate", 55, 2600, 40, 8,
                 SpellCatalog::castCedricUltimate);
         registerUltimate("luna_ultimate", 55, 2600, 40, 10,
@@ -706,6 +708,67 @@ public final class SpellCatalog {
         spawnRing(level, caster, 8.0, ParticleTypes.SPLASH);
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.4F, 0.8F);
+    }
+
+    /**
+     * Hermione's ultimate: a four second team barrier. Allies inside the dome
+     * gain 60% damage reduction and absorption and have debuffs cleansed; the
+     * caster then suffers an eight second mana drought with doubled costs.
+     */
+    private static void castHermioneBarrier(ServerPlayer caster, PlayerProfile profile) {
+        ServerLevel level = caster.serverLevel();
+        long now = level.getGameTime();
+        double radius = 10.0;
+
+        for (ServerPlayer ally : playersInRadius(caster, radius, true)) {
+            ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,
+                    80, 2, false, false, true));
+            ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,
+                    80, 2, false, false, true));
+            clearDebuffs(ally);
+            SpellVfx.shield(ally, SpellVfx.HOLY, 80);
+            level.sendParticles(ParticleTypes.END_ROD,
+                    ally.getX(), ally.getY() + 1.0, ally.getZ(),
+                    16, 0.4, 0.6, 0.4, 0.02);
+        }
+        SpellVfx.domain(level, caster.position(), radius, SpellVfx.HOLY, 80);
+        SpellVfx.ring(level, caster.position(), radius, SpellVfx.GOLD, 40);
+        for (int i = 0; i < 48; i++) {
+            double angle = i * Math.PI * 2.0 / 48.0;
+            double x = caster.getX() + Math.cos(angle) * radius;
+            double z = caster.getZ() + Math.sin(angle) * radius;
+            level.sendParticles(ParticleTypes.ENCHANT, x, caster.getY() + 1.0, z,
+                    1, 0.0, 0.4, 0.0, 0.0);
+        }
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.4F, 0.7F);
+        if (caster.getServer() != null) {
+            caster.getServer().getPlayerList().broadcastSystemMessage(
+                    Component.translatable("spell.arcane_clash.hermione_barrier.cast",
+                            caster.getName()).withStyle(ChatFormatting.GOLD), false);
+        }
+
+        // Barrier: 80 ticks. Drought: starts when the barrier drops and lasts
+        // 160 ticks (8 seconds) with doubled spell costs.
+        profile.manaDroughtStart = now + 80;
+        profile.manaDroughtUntil = now + 240;
+        profile.manaRegenBlockUntil = now + 80;
+        caster.displayClientMessage(Component.translatable(
+                "spell.arcane_clash.hermione_barrier.drought")
+                .withStyle(ChatFormatting.RED), true);
+    }
+
+    /** Removes the common combat debuffs from a barrier-protected ally. */
+    private static void clearDebuffs(ServerPlayer player) {
+        player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        player.removeEffect(MobEffects.WEAKNESS);
+        player.removeEffect(MobEffects.BLINDNESS);
+        player.removeEffect(MobEffects.POISON);
+        player.removeEffect(MobEffects.WITHER);
+        player.removeEffect(MobEffects.CONFUSION);
+        player.removeEffect(MobEffects.DIG_SLOWDOWN);
+        player.removeEffect(MobEffects.HUNGER);
+        player.removeEffect(MobEffects.LEVITATION);
     }
 
     private static void castLunaUltimate(ServerPlayer caster, PlayerProfile profile) {

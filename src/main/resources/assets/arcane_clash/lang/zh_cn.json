@@ -239,6 +239,10 @@
   "class.arcane_clash.harry_potter.desc": "机动决斗手、突进，对黑魔法特化。持续输出一般，魔药与结界能力弱。",
   "passive.arcane_clash.harry_patronus_resonance": "守护神共鸣",
   "passive.arcane_clash.harry_patronus_resonance.desc": "对黑魔法抗性更高：整回合获得抗性 I，死咒破盾伤害降低 30%。",
+  "class.arcane_clash.hermione_granger": "赫敏·格兰杰",
+  "class.arcane_clash.hermione_granger.desc": "博学的团队施法者。技能冷却更短，能展开团队屏障；代价是大招后的魔力匮乏。",
+  "passive.arcane_clash.hermione_study": "博学",
+  "passive.arcane_clash.hermione_study.desc": "所有技能冷却缩短 15%。",
   "spell.arcane_clash.expecto_patronum": "呼神护卫",
 
   "class.arcane_clash.cedric_digory": "塞德里克·迪戈里",
@@ -408,6 +412,10 @@
   "spell.arcane_clash.alohomora.detail": "解封魔法，开启锁闭机关与魔法陷阱\n只对机关与陷阱有效，对玩家无效；升级可缩短解锁时间",
   "spell.arcane_clash.finite_incantatem.detail": "驱散魔法，清除友方身上的负面诅咒与持续伤害\n冷却较长；只能清除友方身上效果，不能清除敌方增益",
   "spell.arcane_clash.expecto_patronum.detail": "召唤牡鹿守护神直线冲击，击退黑巫师，驱散诅咒类负面状态，对食死徒伤害加成。",
+  "spell.arcane_clash.hermione_barrier": "绝对全域魔法屏障",
+  "spell.arcane_clash.hermione_barrier.detail": "展开 4 秒团队屏障：范围内友军获得 60% 减伤、吸收护盾并清除负面状态。屏障结束后赫敏陷入 8 秒魔力匮乏，技能消耗翻倍。冷却 130 秒。",
+  "spell.arcane_clash.hermione_barrier.cast": "%s 展开了绝对全域魔法屏障！",
+  "spell.arcane_clash.hermione_barrier.drought": "魔力匮乏：8 秒内技能消耗翻倍。",
 
   "spell.arcane_clash.cursed_energy_reinforcement.detail": "基础咒力操作。将咒力覆盖于肉体或武器，提升近战伤害、防御与硬直抗性；不依赖生得术式，被缴械后仍然可用。代价是持续消耗咒力，高强度强化会加快咒力枯竭。\n基础消耗低，适合常驻；升级分支可偏向“攻击强化”（提升伤害但防御加成降低）或“防御强化”（提升减伤但移速小幅下降）。不能同时兼顾输出与生存。\n学习前提：无。",
   "spell.arcane_clash.cursed_energy_discharge.detail": "基础远程攻击。从手掌或指尖直接喷出咒力，形成冲击、推进或简易弹幕；伤害低于术式技能，但冷却极短，是联动角色在没有魔杖时的“普通攻击”。\n单发伤害低，射程中等；可升级为“扩散放出”（范围变宽、单点伤害下降）或“收束放出”（射程变长、命中要求提高）。对护盾咒的穿透力较弱，不享受“咒王威压”的穿透反伤规则。\n学习前提：无。",

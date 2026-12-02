@@ -26,6 +26,9 @@ public final class ClassCatalog {
         register("harry_potter", Faction.WIZARD, House.GRYFFINDOR, ChatFormatting.GOLD,
                 110, 11.0, "harry_patronus_resonance", "expecto_patronum",
                 List.of("expelliarmus", "stupefy", "apparition", "protego"));
+        register("hermione_granger", Faction.WIZARD, House.GRYFFINDOR, ChatFormatting.GOLD,
+                100, 8.0, "hermione_study", "hermione_barrier",
+                List.of("protego", "expelliarmus", "incendio", "episkey"));
         register("cedric_digory", Faction.WIZARD, House.HUFFLEPUFF, ChatFormatting.YELLOW,
                 120, 12.0, "cedric_hufflepuff_trait", "cedric_ultimate",
                 List.of("episkey", "protego", "incarcerous", "stupefy"));

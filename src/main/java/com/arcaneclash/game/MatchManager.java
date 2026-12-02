@@ -704,7 +704,7 @@ public final class MatchManager {
                     ? null : profile.playerClass().ultimate();
             if (ultimate != null) {
                 profile.cooldowns.put(ultimate.id(), player.serverLevel().getGameTime()
-                        + ultimate.cooldownTicks());
+                        + profile.cooldownTicks(ultimate));
             }
         }
         profile.blackFlashCharges = 0;
@@ -977,6 +977,9 @@ public final class MatchManager {
                 continue;
             }
             if (now < profile.manaRegenBlockUntil) {
+                continue;
+            }
+            if (profile.isManaDrought(now)) {
                 continue;
             }
             double max = profile.maxResource();
@@ -1709,16 +1712,17 @@ public final class MatchManager {
         }
         boolean noResource = faction.resource() == ResourceKind.NONE;
         boolean cursed = faction == Faction.JUJUTSU;
+        int cost = profile.spellCost(spell, now);
         if (!noResource) {
             if (cursed) {
-                if (profile.mana - spell.manaCost()
+                if (profile.mana - cost
                         < CombatTuning.CURSED_ENERGY_OVERDRAFT_FLOOR) {
                     player.displayClientMessage(Component.translatable(
                                     "hud.arcane_clash.no_mana")
                             .withStyle(ChatFormatting.RED), true);
                     return;
                 }
-            } else if (profile.mana < spell.manaCost()) {
+            } else if (profile.mana < cost) {
                 player.displayClientMessage(Component.translatable(
                                 "hud.arcane_clash.no_mana")
                         .withStyle(ChatFormatting.RED), true);
@@ -1727,11 +1731,13 @@ public final class MatchManager {
         }
 
         boolean domainSpell = Domains.isDomain(spell.id());
+        double manaBefore = profile.mana;
         if (domainSpell) {
             profile.mana = 0.0;
         } else if (!noResource) {
-            profile.mana -= spell.manaCost();
+            profile.mana -= cost;
         }
+        profile.lastSpellCost = (int) Math.round(domainSpell ? manaBefore : cost);
         profile.lastSpellId = spell.id();
         profile.lastSpellTick = now;
         player.removeEffect(MobEffects.INVISIBILITY);
@@ -1740,7 +1746,7 @@ public final class MatchManager {
             startChannel(player, profile, spell, slot);
             return;
         }
-        profile.cooldowns.put(spell.id(), now + spell.cooldownTicks());
+        profile.cooldowns.put(spell.id(), now + profile.cooldownTicks(spell));
         spell.cast(player, profile);
         refreshHud(player);
     }
@@ -1812,7 +1818,7 @@ public final class MatchManager {
                     // guaranteed Black Flash charges have been used.
                     if (!spell.cooldownStartsOnChannel()
                             && !"yuji_ultimate".equals(spell.id().getPath())) {
-                        profile.cooldowns.put(spell.id(), now + spell.cooldownTicks());
+                        profile.cooldowns.put(spell.id(), now + profile.cooldownTicks(spell));
                     }
                     if (spell.immobilizesCaster()) {
                         player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
@@ -1832,7 +1838,7 @@ public final class MatchManager {
                     // Otherwise players could fire channeled spells at thin
                     // air to keep the cooldown reset.
                     if (!spell.cooldownStartsOnChannel()) {
-                        profile.cooldowns.put(spell.id(), now + spell.cooldownTicks());
+                        profile.cooldowns.put(spell.id(), now + profile.cooldownTicks(spell));
                     }
                     if (spell.immobilizesCaster()) {
                         player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
@@ -1988,7 +1994,10 @@ public final class MatchManager {
         Spell spell = SpellRegistry.get(channel.spellId());
         if (profile != null && spell != null) {
             if (!spell.cooldownStartsOnChannel()) {
-                profile.mana = Math.min(profile.maxResource(), profile.mana + spell.manaCost());
+                int refund = profile.lastSpellCost > 0
+                        ? profile.lastSpellCost
+                        : profile.spellCost(spell, player.serverLevel().getGameTime());
+                profile.mana = Math.min(profile.maxResource(), profile.mana + refund);
             }
             if (spell.immobilizesCaster()) {
                 player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
@@ -2040,7 +2049,7 @@ public final class MatchManager {
                 if (ultimate != null) {
                     profile.cooldowns.put(ultimate.id(),
                             attacker.serverLevel().getGameTime()
-                                    + ultimate.cooldownTicks());
+                                    + profile.cooldownTicks(ultimate));
                 }
             }
         }

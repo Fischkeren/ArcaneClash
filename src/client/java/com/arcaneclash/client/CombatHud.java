@@ -57,7 +57,7 @@ public final class CombatHud {
             "incendio", "expelliarmus", "protego", "stupefy",
             "apparition", "lumos", "nox", "leviosa", "alohomora",
             "finite_incantatem", "avada_kedavra", "crucio", "imperio",
-            "sectumsempra", "dark_mark", "bombarda"
+            "sectumsempra", "dark_mark", "bombarda", "hermione_barrier"
     );
 
     private static final int PANEL = 0xE6111B1D;
