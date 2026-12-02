@@ -731,7 +731,7 @@ public final class SpellCatalog {
                     ally.getX(), ally.getY() + 1.0, ally.getZ(),
                     16, 0.4, 0.6, 0.4, 0.02);
         }
-        SpellVfx.domain(level, caster.position(), radius, SpellVfx.HOLY, 80);
+        SpellVfx.barrier(level, caster.position(), radius, SpellVfx.HOLY, 80);
         SpellVfx.ring(level, caster.position(), radius, SpellVfx.GOLD, 40);
         for (int i = 0; i < 48; i++) {
             double angle = i * Math.PI * 2.0 / 48.0;

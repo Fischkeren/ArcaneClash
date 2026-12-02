@@ -146,6 +146,20 @@ public final class SpellVfx {
         domain(level, center, radius, color, 48);
     }
 
+    /**
+     * Layered team ward dome used by Hermione's ultimate. {@code radius} is in
+     * blocks; the model is authored at a one block radius and scaled here.
+     */
+    public static void barrier(ServerLevel level, Vec3 center, double radius, int color) {
+        barrier(level, center, radius, color, 80);
+    }
+
+    public static void barrier(ServerLevel level, Vec3 center, double radius, int color,
+                               int lifetimeTicks) {
+        SpellVfxEntity.spawn(level, VfxVariant.BARRIER, center, 0.0F, 0.0F,
+                lifetimeTicks, (float) radius, 1.0F, color);
+    }
+
     public static void domain(ServerLevel level, Vec3 center, double radius, int color,
                               int lifetimeTicks) {
         SpellVfxEntity.spawn(level, VfxVariant.DOMAIN, center, 0.0F, 0.0F,

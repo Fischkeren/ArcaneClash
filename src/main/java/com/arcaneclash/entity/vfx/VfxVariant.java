@@ -39,7 +39,12 @@ public enum VfxVariant {
     /** Lucius's serpent helix. Authored height: ~2 blocks. */
     SERPENT("spell_serpent", 0.82F),
     /** Voldemort / Avada skull emblem. Authored height: ~1.3 blocks. */
-    SKULL("spell_skull", 0.86F);
+    SKULL("spell_skull", 0.86F),
+    /**
+     * Hermione's Absolute Domain Barrier: a layered ward dome with a rune belt,
+     * hanging skirt and orbiting shards. Authored radius: 1 block.
+     */
+    BARRIER("spell_barrier", 0.50F);
 
     /** Shared placeholder animation file; all motion is driven in code. */
     public static final ResourceLocation ANIMATION =

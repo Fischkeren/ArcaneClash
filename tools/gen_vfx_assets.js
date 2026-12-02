@@ -256,6 +256,83 @@ function domainGeo() {
     ], 24);
 }
 
+/**
+ * Hermione's Absolute Domain Barrier: a layered ward dome. Compared with the
+ * looser domain cage it reads as armour: three latitude bands, eight meridian
+ * ribs, a horizon belt of sixteen rune plates, a hanging skirt and a crown,
+ * plus a counter-rotating inner membrane and eight orbiting rune shards.
+ */
+function barrierGeo() {
+    const shell = [];
+    const lats = [12, 36, 60, 78];
+    for (const latDeg of lats) {
+        const lat = latDeg / DEG;
+        const r = Math.cos(lat) * 16;
+        const y = Math.sin(lat) * 16;
+        const count = Math.max(18, Math.round(52 * Math.cos(lat)));
+        ringCubes(shell, r, count, y, 1.0, 0.36);
+    }
+    for (let m = 0; m < 8; m++) {
+        const phi = (2 * Math.PI * m) / 8;
+        for (let k = 0; k <= 18; k++) {
+            const t = (Math.PI / 2) * (k / 18);
+            const r = Math.cos(t) * 16;
+            shell.push(bead(Math.cos(phi) * r, Math.sin(t) * 16, Math.sin(phi) * r, 0.75));
+        }
+    }
+    // Horizon rune belt.
+    for (let i = 0; i < 16; i++) {
+        const a = (2 * Math.PI * i) / 16;
+        const x = Math.cos(a) * 16.6;
+        const z = Math.sin(a) * 16.6;
+        shell.push(cube([x - 1.1, 0.6, z - 0.12], [2.2, 3.2, 0.24],
+            { pivot: [x, 2, z], rotation: [0, -a * DEG, 0] }));
+    }
+    // Hanging skirt that anchors the ward to the ground.
+    for (let i = 0; i < 16; i++) {
+        const a = (2 * Math.PI * i) / 16;
+        const x = Math.cos(a) * 15.2;
+        const z = Math.sin(a) * 15.2;
+        shell.push(cube([x - 0.32, -3.2, z - 0.32], [0.64, 4.2, 0.64],
+            { pivot: [x, 0, z], rotation: [0, -a * DEG, 0] }));
+    }
+    // Crown finial.
+    shell.push(bead(0, 16.6, 0, 1.6));
+    for (let i = 0; i < 4; i++) {
+        const a = (2 * Math.PI * i) / 4;
+        shell.push(cube([Math.cos(a) * 0.9 - 0.2, 17.2, Math.sin(a) * 0.9 - 0.2],
+            [0.4, 3.2, 0.4]));
+    }
+
+    // Inner membrane, offset and counter-rotating against the shell.
+    const inner = [];
+    for (let m = 0; m < 8; m++) {
+        const phi = (2 * Math.PI * m) / 8 + Math.PI / 8;
+        for (let k = 0; k <= 14; k++) {
+            const t = (Math.PI / 2) * (k / 14);
+            const r = Math.cos(t) * 13.5;
+            inner.push(bead(Math.cos(phi) * r, Math.sin(t) * 13.5, Math.sin(phi) * r, 0.9));
+        }
+    }
+
+    // Orbiting rune shards at shoulder height.
+    const runes = [];
+    for (let i = 0; i < 8; i++) {
+        const a = (2 * Math.PI * i) / 8;
+        const x = Math.cos(a) * 11.5;
+        const z = Math.sin(a) * 11.5;
+        runes.push(cube([x - 0.45, 7.5, z - 0.45], [0.9, 1.8, 0.9],
+            { pivot: [x, 8.4, z], rotation: [0, -a * DEG, 0] }));
+    }
+
+    return geo('geometry.spell_barrier', [
+        bone('root', null, [0, 0, 0]),
+        bone('shell', 'root', [0, 0, 0], shell),
+        bone('inner', 'root', [0, 0, 0], inner),
+        bone('runes', 'root', [0, 8.4, 0], runes)
+    ], 24);
+}
+
 function impactGeo() {
     const spikes = [];
     // Horizontal star.
@@ -468,6 +545,15 @@ function textureAlpha(kind, u, v) {
                 near(lineDist(u - v, 4), 0.02)
             );
             return bright(web * 0.8 + Math.pow(1 - r, 1.2) * 0.22);
+        }
+        case 'barrier': {
+            const streaks = 0.45 + 0.55 * Math.pow(Math.sin(u * Math.PI * 16), 2);
+            const lattice = Math.max(
+                near(lineDist(u, 10), 0.012),
+                near(lineDist(v, 8), 0.022)
+            );
+            const soft = Math.pow(1 - r, 1.2) * 0.2;
+            return bright(streaks * 0.4 + lattice * 0.45 + soft);
         }
         case 'impact': {
             const angle = Math.atan2(v - 0.5, u - 0.5);
@@ -738,6 +824,7 @@ const models = {
     spell_beam: beamGeo(),
     spell_shield: shieldGeo(),
     spell_domain: domainGeo(),
+    spell_barrier: barrierGeo(),
     spell_impact: impactGeo(),
     spell_aura: auraGeo(),
     spell_pillar: pillarGeo(),

@@ -174,6 +174,24 @@ public final class SpellVfxModel extends GeoModel<SpellVfxEntity> {
                 root.setPosY(Mth.sin(age * 0.25F) * 0.8F);
                 rotateY(bone("skull"), Mth.sin(age * 0.06F) * 0.18F);
             }
+            case BARRIER -> {
+                // Snap open in the first few ticks, then keep the outer shell
+                // and inner membrane counter-rotating for a "ward" feel.
+                float open = Mth.clamp(age / 7.0F, 0.0F, 1.0F);
+                float grow = 0.30F + 0.70F * (1.0F - (1.0F - open) * (1.0F - open));
+                setScale(root, scale * grow);
+                rotateY(bone("shell"), age * 0.010F);
+                rotateY(bone("inner"), -age * 0.016F);
+                rotateY(bone("runes"), age * 0.05F);
+                GeoBone runes = bone("runes");
+                if (runes != null) {
+                    runes.setPosY(Mth.sin(age * 0.12F) * 0.9F);
+                }
+                GeoBone inner = bone("inner");
+                if (inner != null) {
+                    inner.setScaleY(1.0F + Mth.sin(age * 0.20F) * 0.03F);
+                }
+            }
         }
     }
 
