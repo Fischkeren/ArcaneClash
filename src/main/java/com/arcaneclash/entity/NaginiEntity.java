@@ -5,6 +5,7 @@ import com.arcaneclash.game.GamePhase;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.PlayerProfile;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
@@ -70,9 +71,17 @@ public class NaginiEntity extends Mob implements GeoEntity {
     private static final RawAnimation SLITHER =
             RawAnimation.begin().thenLoop("slither");
 
-    private static final double HUNT_RANGE = 16.0;
-    private static final double MARKED_HUNT_RANGE = 24.0;
-    private static final double LEASH_RANGE = 28.0;
+    /** Enemies inside this radius around the owner are valid targets. */
+    private static final double OWNER_AGGRO_RANGE = 16.0;
+    /** At or beyond this distance from the owner the familiar disengages. */
+    private static final double OWNER_RECALL_RANGE = 24.0;
+    /** Idle hover radius around the owner. */
+    private static final double IDLE_RADIUS = 4.0;
+    /** Distance at which an idle anchor counts as reached. */
+    private static final double IDLE_REACHED = 1.6;
+    /** Last-resort teleport so a stuck familiar never gets lost forever. */
+    private static final double EMERGENCY_TELEPORT_RANGE = 48.0;
+    private static final int IDLE_ANCHOR_REFRESH_TICKS = 80;
     private static final int BITE_COOLDOWN_TICKS = 20;
     private static final int REPATH_INTERVAL_TICKS = 10;
 
@@ -81,8 +90,13 @@ public class NaginiEntity extends Mob implements GeoEntity {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private LivingEntity target;
+    private Vec3 idleAnchor;
+    private int idleAnchorTicks;
     private int attackCooldown;
     private int repathCooldown;
+    private int scanCooldown;
+    /** Grace period after a forced recall before the familiar may re-engage. */
+    private int recallCooldown;
 
     public NaginiEntity(EntityType<? extends NaginiEntity> type, Level level) {
         super(type, level);
@@ -240,9 +254,15 @@ public class NaginiEntity extends Mob implements GeoEntity {
         if (repathCooldown > 0) {
             repathCooldown--;
         }
+        if (scanCooldown > 0) {
+            scanCooldown--;
+        }
+        if (recallCooldown > 0) {
+            recallCooldown--;
+        }
 
         if (MatchManager.INSTANCE.phase() != GamePhase.RUNNING) {
-            follow(owner);
+            idle(owner);
             return;
         }
 
@@ -250,13 +270,27 @@ public class NaginiEntity extends Mob implements GeoEntity {
                 || target.level() != level() || distanceToSqr(target) > 40.0 * 40.0)) {
             target = null;
         }
-        if (target == null && repathCooldown <= 0) {
+        // Forced recall: once the familiar is 24 blocks away from its owner it
+        // gives up the chase and returns to the idle ring around the owner.
+        if (target != null
+                && distanceToSqr(owner) >= OWNER_RECALL_RANGE * OWNER_RECALL_RANGE) {
+            target = null;
+            idleAnchor = null;
+            recallCooldown = 40;
+        }
+        if (target == null && recallCooldown <= 0 && scanCooldown <= 0
+                && distanceToSqr(owner) < OWNER_RECALL_RANGE * OWNER_RECALL_RANGE) {
+            scanCooldown = REPATH_INTERVAL_TICKS;
             target = findTarget(owner);
+            if (target != null) {
+                // Leaving idle: the next idle anchor will be picked fresh.
+                idleAnchor = null;
+            }
         }
         if (target != null) {
             hunt(target);
         } else {
-            follow(owner);
+            idle(owner);
         }
     }
 
@@ -270,8 +304,9 @@ public class NaginiEntity extends Mob implements GeoEntity {
             discard();
             return;
         }
-        if (distanceToSqr(owner) > LEASH_RANGE * LEASH_RANGE) {
+        if (distanceToSqr(owner) > EMERGENCY_TELEPORT_RANGE * EMERGENCY_TELEPORT_RANGE) {
             teleportTo(owner.getX(), owner.getY(), owner.getZ());
+            idleAnchor = null;
         }
     }
 
@@ -289,17 +324,47 @@ public class NaginiEntity extends Mob implements GeoEntity {
         bite(prey);
     }
 
-    private void follow(ServerPlayer owner) {
-        double distanceSqr = distanceToSqr(owner);
-        if (distanceSqr > 4.0 * 4.0) {
-            getLookControl().setLookAt(owner, 20.0F, 20.0F);
+    /**
+     * Idle behaviour: stay inside a 4 block ring around the owner by drifting
+     * between random points, refreshing the point periodically or whenever the
+     * owner walks away from it.
+     */
+    private void idle(ServerPlayer owner) {
+        idleAnchorTicks++;
+        if (idleAnchor == null
+                || idleAnchorTicks > IDLE_ANCHOR_REFRESH_TICKS
+                || idleAnchor.distanceToSqr(owner.position())
+                > (IDLE_RADIUS + 0.5) * (IDLE_RADIUS + 0.5)) {
+            idleAnchor = pickIdleAnchor(owner);
+            idleAnchorTicks = 0;
+        }
+        if (distanceToSqr(idleAnchor) > IDLE_REACHED * IDLE_REACHED) {
+            getLookControl().setLookAt(idleAnchor.x, idleAnchor.y + 0.3, idleAnchor.z,
+                    20.0F, 20.0F);
             if (repathCooldown <= 0) {
                 repathCooldown = REPATH_INTERVAL_TICKS;
-                getNavigation().moveTo(owner, 1.2);
+                getNavigation().moveTo(idleAnchor.x, idleAnchor.y, idleAnchor.z, 1.15);
             }
         } else {
             getNavigation().stop();
         }
+    }
+
+    /** A random standable spot 1-4 blocks away from the owner. */
+    private Vec3 pickIdleAnchor(ServerPlayer owner) {
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double angle = getRandom().nextDouble() * Math.PI * 2.0;
+            double radius = 1.0 + getRandom().nextDouble() * (IDLE_RADIUS - 1.0);
+            double x = owner.getX() + Math.cos(angle) * radius;
+            double z = owner.getZ() + Math.sin(angle) * radius;
+            double y = owner.getY();
+            BlockPos feet = BlockPos.containing(x, y, z);
+            if (level().isEmptyBlock(feet) && level().isEmptyBlock(feet.above())
+                    && !level().isEmptyBlock(feet.below())) {
+                return new Vec3(x, y, z);
+            }
+        }
+        return owner.position();
     }
 
     private void bite(LivingEntity prey) {
@@ -330,14 +395,22 @@ public class NaginiEntity extends Mob implements GeoEntity {
         return glowing != null && glowing.getDuration() > 100;
     }
 
+    /**
+     * Picks an enemy standing inside the owner's 16 block aggro radius. Dark
+     * marked targets win over unmarked ones; ties break by distance to the
+     * owner.
+     */
     private LivingEntity findTarget(ServerPlayer owner) {
         PlayerProfile own = MatchManager.INSTANCE.profile(owner);
         MinecraftServer server = owner.getServer();
         if (own == null || own.team == null || server == null) {
             return null;
         }
-        LivingEntity best = null;
-        double bestScore = Double.MAX_VALUE;
+        double rangeSqr = OWNER_AGGRO_RANGE * OWNER_AGGRO_RANGE;
+        LivingEntity nearest = null;
+        LivingEntity nearestMarked = null;
+        double nearestSqr = Double.MAX_VALUE;
+        double nearestMarkedSqr = Double.MAX_VALUE;
         for (PlayerProfile candidate : MatchManager.INSTANCE.participants()) {
             if (!candidate.alive || candidate.team == null || candidate.team == own.team) {
                 continue;
@@ -346,19 +419,21 @@ public class NaginiEntity extends Mob implements GeoEntity {
             if (player == null || player.level() != level() || player.isSpectator()) {
                 continue;
             }
-            boolean marked = isMarked(player);
-            double limit = marked ? MARKED_HUNT_RANGE : HUNT_RANGE;
-            double distanceSqr = distanceToSqr(player);
-            if (distanceSqr > limit * limit) {
+            double distanceSqr = player.distanceToSqr(owner);
+            if (distanceSqr > rangeSqr) {
                 continue;
             }
-            double score = marked ? distanceSqr * 0.25 : distanceSqr;
-            if (score < bestScore) {
-                bestScore = score;
-                best = player;
+            if (isMarked(player)) {
+                if (distanceSqr < nearestMarkedSqr) {
+                    nearestMarkedSqr = distanceSqr;
+                    nearestMarked = player;
+                }
+            } else if (distanceSqr < nearestSqr) {
+                nearestSqr = distanceSqr;
+                nearest = player;
             }
         }
-        return best;
+        return nearestMarked != null ? nearestMarked : nearest;
     }
 
     // ------------------------------------------------------------------
