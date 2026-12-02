@@ -1923,7 +1923,7 @@ public final class MatchManager {
     }
 
     /** Called by the familiar when it dies. */
-    public void onNaginiKilled(NaginiEntity nagini) {
+    public void onNaginiKilled(NaginiEntity nagini, ServerPlayer killer) {
         ServerPlayer owner = nagini.owner();
         if (owner == null) {
             return;
@@ -1940,6 +1940,17 @@ public final class MatchManager {
                 60, 1, false, false, true));
         owner.displayClientMessage(Component.translatable(
                 "game.arcane_clash.nagini_backlash").withStyle(ChatFormatting.DARK_RED), true);
+
+        // Slayer reward: the player who finishes the familiar gets a short
+        // hunter's buff, which also makes killing it worth the detour.
+        if (killer != null && !killer.getUUID().equals(owner.getUUID())) {
+            killer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
+                    200, 0, false, false, true));
+            killer.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,
+                    200, 1, false, false, true));
+            killer.displayClientMessage(Component.translatable(
+                    "game.arcane_clash.nagini_slayer").withStyle(ChatFormatting.GOLD), true);
+        }
 
         if (phase == GamePhase.RUNNING) {
             PlayerProfile profile = participants.get(owner.getUUID());

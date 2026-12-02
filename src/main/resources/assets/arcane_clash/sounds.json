@@ -25,5 +25,14 @@
         "pitch": 1.0
       }
     ]
+  },
+  "hermione_barrier": {
+    "sounds": [
+      {
+        "name": "hermione_barrier",
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
   }
 }

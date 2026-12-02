@@ -459,7 +459,8 @@ public class NaginiEntity extends Mob implements GeoEntity {
         super.die(source);
         if (!level().isClientSide) {
             playSound(ModSounds.NAGINI_DEATH, 1.0F, 1.0F);
-            MatchManager.INSTANCE.onNaginiKilled(this);
+            MatchManager.INSTANCE.onNaginiKilled(this,
+                    source.getEntity() instanceof ServerPlayer killer ? killer : null);
         }
     }
 

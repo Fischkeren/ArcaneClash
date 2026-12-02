@@ -9,6 +9,7 @@ import com.arcaneclash.game.Faction;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.PlayerProfile;
 import com.arcaneclash.game.ShieldColor;
+import com.arcaneclash.sound.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -730,6 +731,7 @@ public final class SpellCatalog {
                 // Control immunity and the extra domain damage reduction are
                 // read from this tick stamp by MatchManager.
                 allyProfile.barrierUntil = now + 80;
+                allyProfile.domainLockUntil = 0L;
             }
             clearDebuffs(ally);
             SpellVfx.shield(ally, SpellVfx.HOLY, 80);
@@ -747,7 +749,7 @@ public final class SpellCatalog {
                     1, 0.0, 0.4, 0.0, 0.0);
         }
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
-                SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.4F, 0.7F);
+                ModSounds.HERMIONE_BARRIER, SoundSource.PLAYERS, 1.4F, 0.8F);
         if (caster.getServer() != null) {
             caster.getServer().getPlayerList().broadcastSystemMessage(
                     Component.translatable("spell.arcane_clash.hermione_barrier.cast",

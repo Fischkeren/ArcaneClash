@@ -15,6 +15,7 @@ public final class ModSounds {
     public static final SoundEvent NAGINI_SUMMON = register("nagini_summon");
     public static final SoundEvent NAGINI_BITE = register("nagini_bite");
     public static final SoundEvent NAGINI_DEATH = register("nagini_death");
+    public static final SoundEvent HERMIONE_BARRIER = register("hermione_barrier");
 
     private ModSounds() {
     }
