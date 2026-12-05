@@ -44,7 +44,8 @@ public final class ArcaneClashClient implements ClientModInitializer {
             register("spell_4", GLFW.GLFW_KEY_V)
     );
 
-    private final KeyMapping ultimateKey = register("ultimate", GLFW.GLFW_KEY_R);
+    private final KeyMapping ultimateKey = register("ultimate", GLFW.GLFW_KEY_G);
+    private final KeyMapping shieldKey = register("shield", GLFW.GLFW_KEY_R);
     private final KeyMapping menuKey = register("menu", GLFW.GLFW_KEY_K);
     private final KeyMapping teamKey = register("team", GLFW.GLFW_KEY_P);
 
@@ -75,6 +76,11 @@ public final class ArcaneClashClient implements ClientModInitializer {
     public void onInitializeClient() {
         SPELL_KEYS.clear();
         SPELL_KEYS.addAll(spellKeys);
+        // Migrate the old R ultimate binding: R is now the shield key.
+        if (ultimateKey.saveString().equals("key.keyboard.r")) {
+            ultimateKey.setKey(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM
+                    .getOrCreate(GLFW.GLFW_KEY_G));
+        }
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndTick);
         HudRenderCallback.EVENT.register((graphics, tickCounter) -> {
             ThemedHotbar.render(graphics);
@@ -157,6 +163,12 @@ public final class ArcaneClashClient implements ClientModInitializer {
         while (ultimateKey.consumeClick()) {
             if (ClientPlayNetworking.canSend(CastSpellPayload.TYPE)) {
                 ClientPlayNetworking.send(new CastSpellPayload(4));
+            }
+        }
+
+        while (shieldKey.consumeClick()) {
+            if (client.screen == null && ClientPlayNetworking.canSend(CastSpellPayload.TYPE)) {
+                ClientPlayNetworking.send(new CastSpellPayload(5));
             }
         }
 

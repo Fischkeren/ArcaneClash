@@ -37,7 +37,6 @@ public final class SpellTags {
         tag("imperio", SpellTag.CONTROL);
         tag("crucio", SpellTag.CONTROL);
 
-        tag("protego", SpellTag.UTILITY);
         tag("episkey", SpellTag.UTILITY);
         tag("apparition", SpellTag.UTILITY);
         tag("lumos", SpellTag.UTILITY);
@@ -61,7 +60,6 @@ public final class SpellTags {
         // Jujutsu.
         tag("cursed_energy_reinforcement", SpellTag.UTILITY);
         tag("cursed_energy_discharge", SpellTag.DAMAGE);
-        tag("cursed_energy_shield", SpellTag.UTILITY);
         tag("reverse_cursed_technique", SpellTag.UTILITY);
         tag("simple_domain", SpellTag.UTILITY);
         tag("black_flash", SpellTag.DAMAGE);
@@ -106,7 +104,6 @@ public final class SpellTags {
         base("disillusionment");
         base("obliviate");
         base("cursed_energy_reinforcement");
-        base("cursed_energy_shield");
         base("cursed_energy_discharge");
     }
 

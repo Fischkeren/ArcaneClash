@@ -124,7 +124,7 @@ dependencies {
 	// 万用皮肤补丁: its runtime bootstrap loads a non-remapped core jar and uses
 	// intermediary class names, which crashes Mixin preparation in a dev client.
 	// modImplementation "maven.modrinth:customskinloader:yyYvYfZI"
-	modImplementation "maven.modrinth:i18nupdatemod:4ihDUjWs" // 自动汉化更新
+	// modImplementation "maven.modrinth:i18nupdatemod:4ihDUjWs" // 自动汉化更新（临时关闭：启动时下载语言包卡住）
 
 	// ---------------------------------------------------------------------
 	// World tools / libraries

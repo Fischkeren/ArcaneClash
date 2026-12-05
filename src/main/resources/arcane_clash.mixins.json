@@ -2,9 +2,13 @@
 	"required": true,
 	"package": "com.arcaneclash.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"mixins": [],
+	"mixins": [
+		"DamageTakenMixin",
+		"ServerLevelParticleMixin"
+	],
 	"client": [
 		"client.MinecraftClientMixin",
+		"client.PlayerRendererShieldPoseMixin",
 		"client.GuiHudMixin",
 		"client.ScreenThemeMixin",
 		"client.PauseScreenThemeMixin",

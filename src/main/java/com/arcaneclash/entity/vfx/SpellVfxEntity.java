@@ -88,6 +88,9 @@ public final class SpellVfxEntity extends Entity implements GeoEntity {
                                        float scale,
                                        float length,
                                        int color) {
+        if (!com.arcaneclash.spell.SpellVfx.isEnabled()) {
+            return null;
+        }
         SpellVfxEntity entity = new SpellVfxEntity(level);
         entity.moveTo(position.x, position.y, position.z, yaw, pitch);
         entity.setVariant(variant);

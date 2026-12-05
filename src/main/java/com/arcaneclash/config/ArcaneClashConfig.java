@@ -28,6 +28,12 @@ public final class ArcaneClashConfig {
     public int countdownSeconds = 10;
     public int roundEndSeconds = 5;
     public int postGameSeconds = 10;
+    /** Round time limit in seconds; 0 disables the timeout. */
+    public int roundTimeSeconds = 300;
+    /** Start the countdown automatically when both teams reach teamSize. */
+    public boolean autoStartWhenFull = true;
+    /** Grace period for reconnecting players during a live match. */
+    public int reconnectGraceSeconds = 60;
     /** Playable mode: team deathmatch, single capture point or multi shell. */
     public MatchMode matchMode = MatchMode.TEAM_DEATHMATCH;
     /** Capture progress needed to complete a point (capture modes only). */

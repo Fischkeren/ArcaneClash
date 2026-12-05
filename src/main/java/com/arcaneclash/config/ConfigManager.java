@@ -70,6 +70,8 @@ public final class ConfigManager {
         config.ancientUnlockRound = clamp(config.ancientUnlockRound, 0, config.totalRounds);
         config.ancientUnlockInterval = clamp(config.ancientUnlockInterval, 1, config.totalRounds);
         config.postGameSeconds = clamp(config.postGameSeconds, 1, 60);
+        config.roundTimeSeconds = clamp(config.roundTimeSeconds, 0, 3600);
+        config.reconnectGraceSeconds = clamp(config.reconnectGraceSeconds, 0, 300);
     }
 
     private static int clamp(int value, int min, int max) {

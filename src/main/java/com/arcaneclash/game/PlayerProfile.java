@@ -38,6 +38,7 @@ public final class PlayerProfile {
     public double shield;
     public ShieldColor shieldColor = ShieldColor.NONE;
     public long shieldExpireTick;
+    public long shieldVisualStart;
     public long shieldCooldownUntil;
     public long shieldBreakUntil;
     public double resilience = CombatTuning.BASE_RESILIENCE;
@@ -60,6 +61,10 @@ public final class PlayerProfile {
     public long manaDroughtUntil;
     /** Hermione's team barrier: control immunity and domain damage reduction. */
     public long barrierUntil;
+    /** Fraction of domain damage ignored while the barrier is active. */
+    public double barrierReduction;
+    /** Avada backlash: incoming damage is amplified until this tick. */
+    public long defenseDropUntil;
     /** Barty's disguise cooldown. */
     public long disguiseCooldownUntil;
     /** Shared cooldown for trigger-style passives (one class per player). */
@@ -70,6 +75,8 @@ public final class PlayerProfile {
     public long infinityOverloadUntil;
     public long infinityOverloadCooldownUntil;
     public boolean alive = true;
+    /** Set while the owner is offline and may still reconnect. */
+    public long disconnectedUntil;
     /** Remaining guaranteed Black Flash melee hits (Yuji's ultimate). */
     public int blackFlashCharges;
     /** Game tick until which Yuji cannot trigger Master of Black Flash again. */
@@ -199,6 +206,7 @@ public final class PlayerProfile {
         shield = 0.0;
         shieldColor = ShieldColor.NONE;
         shieldExpireTick = 0L;
+        shieldVisualStart = 0L;
         shieldCooldownUntil = 0L;
         shieldBreakUntil = 0L;
     }
@@ -219,6 +227,9 @@ public final class PlayerProfile {
         manaDroughtStart = 0L;
         manaDroughtUntil = 0L;
         barrierUntil = 0L;
+        barrierReduction = 0.0;
+        disconnectedUntil = 0L;
+        defenseDropUntil = 0L;
         disguiseCooldownUntil = 0L;
         passiveCooldownUntil = 0L;
         infinityPassive = false;

@@ -54,7 +54,7 @@ public final class CombatHud {
 
     private static final int SPELL_ICON_SIZE = 18;
     private static final Set<String> SPELL_ICON_IDS = Set.of(
-            "incendio", "expelliarmus", "protego", "stupefy",
+            "incendio", "expelliarmus", "stupefy",
             "apparition", "lumos", "nox", "leviosa", "alohomora",
             "finite_incantatem", "avada_kedavra", "crucio", "imperio",
             "sectumsempra", "dark_mark", "bombarda", "hermione_barrier"

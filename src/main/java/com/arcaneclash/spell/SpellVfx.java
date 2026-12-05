@@ -17,6 +17,19 @@ import org.joml.Vector3f;
  * accents layered on top of these.
  */
 public final class SpellVfx {
+    private static boolean enabled = true;
+
+    /** Custom GeckoLib spell models are suppressed for non-ultimate skills. */
+    public static boolean isEnabled() {
+        return enabled;
+    }
+
+    /** Returns the previous state so callers can restore it in a finally block. */
+    public static boolean setEnabled(boolean value) {
+        boolean previous = enabled;
+        enabled = value;
+        return previous;
+    }
     public static final int GOLD = 0xFFFFC24A;
     public static final int RED = 0xFFFF3B30;
     public static final int CRIMSON = 0xFFB3122E;
@@ -139,6 +152,12 @@ public final class SpellVfx {
     public static void shieldAt(ServerLevel level, Vec3 base, int color, int lifetimeTicks) {
         SpellVfxEntity.spawn(level, VfxVariant.SHIELD, base,
                 0.0F, 0.0F, lifetimeTicks, 1.0F, 1.0F, color);
+    }
+
+    /** Short expanding orb used by the R-key shield. */
+    public static void shieldBubble(ServerLevel level, Vec3 center, int color) {
+        SpellVfxEntity.spawn(level, VfxVariant.SHIELD, center,
+                0.0F, 0.0F, 10, 1.0F, 1.0F, color);
     }
 
     /** Hollow domain dome. {@code radius} is in blocks. */

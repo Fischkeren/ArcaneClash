@@ -77,6 +77,9 @@ public final class SpellTargeting {
     /** Draws a sparkling beam line between two points, with an impact burst. */
     public static void spawnBeam(ServerLevel level, Vec3 from, Vec3 to,
                                  ParticleOptions particle, int points) {
+        if (!SpellVfx.isEnabled()) {
+            return;
+        }
         Vec3 delta = to.subtract(from);
         int safePoints = Math.max(1, points);
         for (int i = 0; i <= safePoints; i++) {

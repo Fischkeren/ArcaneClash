@@ -132,7 +132,16 @@ public final class ArcaneClashCommands {
                                         .executes(ArcaneClashCommands::setTotalRounds)))
                         .then(Commands.literal("overtime")
                                 .then(Commands.argument("value", BoolArgumentType.bool())
-                                        .executes(ArcaneClashCommands::setOvertime))))
+                                        .executes(ArcaneClashCommands::setOvertime)))
+                        .then(Commands.literal("timeout")
+                                .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 3600))
+                                        .executes(ArcaneClashCommands::setRoundTimeout)))
+                        .then(Commands.literal("autostart")
+                                .then(Commands.argument("value", BoolArgumentType.bool())
+                                        .executes(ArcaneClashCommands::setAutoStart)))
+                        .then(Commands.literal("reconnect")
+                                .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 300))
+                                        .executes(ArcaneClashCommands::setReconnectGrace))))
                 .then(Commands.literal("cast")
                         .then(Commands.argument("slot", IntegerArgumentType.integer(1, 5))
                                 .executes(ArcaneClashCommands::castSpell)))
@@ -545,6 +554,34 @@ public final class ArcaneClashCommands {
         ModNetworking.broadcastAdminSettings(context.getSource().getServer());
         context.getSource().sendSuccess(() -> Component.translatable(
                 "command.arcane_clash.overtime_set", Boolean.toString(value)), true);
+        return 1;
+    }
+
+    private static int setRoundTimeout(CommandContext<CommandSourceStack> context) {
+        int seconds = IntegerArgumentType.getInteger(context, "seconds");
+        ConfigManager.get().roundTimeSeconds = seconds;
+        ConfigManager.save();
+        context.getSource().sendSuccess(() -> Component.literal(seconds <= 0
+                ? "Round timeout disabled"
+                : "Round timeout: " + seconds + " seconds"), true);
+        return 1;
+    }
+
+    private static int setAutoStart(CommandContext<CommandSourceStack> context) {
+        boolean value = BoolArgumentType.getBool(context, "value");
+        ConfigManager.get().autoStartWhenFull = value;
+        ConfigManager.save();
+        context.getSource().sendSuccess(() -> Component.literal(
+                "Auto start when full: " + value), true);
+        return 1;
+    }
+
+    private static int setReconnectGrace(CommandContext<CommandSourceStack> context) {
+        int seconds = IntegerArgumentType.getInteger(context, "seconds");
+        ConfigManager.get().reconnectGraceSeconds = seconds;
+        ConfigManager.save();
+        context.getSource().sendSuccess(() -> Component.literal(
+                "Reconnect grace: " + seconds + " seconds"), true);
         return 1;
     }
 

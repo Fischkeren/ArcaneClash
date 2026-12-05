@@ -389,7 +389,10 @@ public class NaginiEntity extends Mob implements GeoEntity {
 
         boolean marked = isMarked(prey);
         float damage = marked ? 4.5F : 3.0F;
-        prey.hurt(damageSources().mobAttack(this), damage);
+        if (!prey.hurt(damageSources().mobAttack(this), damage)) {
+            // Blocked by a shield: the bite must not apply poison/glow either.
+            return;
+        }
         prey.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
         if (!marked) {
             // A short glow lets Voldemort track whoever the snake is biting.

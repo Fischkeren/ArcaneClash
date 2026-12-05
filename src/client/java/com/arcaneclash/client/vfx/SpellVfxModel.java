@@ -91,7 +91,10 @@ public final class SpellVfxModel extends GeoModel<SpellVfxEntity> {
                 rotateZ(bone("muzzle"), age * 0.35F);
             }
             case SHIELD -> {
-                setScale(root, scale * (0.92F + 0.08F * Mth.sin(age * 0.45F)));
+                // The R-key shield starts as a small orb and expands into the
+                // front half-circle over the first 0.5 seconds.
+                float growth = Mth.clamp(age / 10.0F, 0.0F, 1.0F);
+                setScale(root, scale * (0.08F + 0.92F * growth));
                 rotateY(bone("ring_low"), age * 0.09F);
                 rotateY(bone("ring_mid"), -age * 0.07F);
                 rotateY(bone("ring_high"), age * 0.11F);

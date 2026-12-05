@@ -42,11 +42,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -139,6 +142,8 @@ public final class MatchManager {
     private int phaseTicks;
     private int hudTicks;
     private int boundaryTicks;
+    private int roundTicks;
+    private long lastAutoStartAttempt;
     private Arena arena;
     private Team winner;
     private MinecraftServer server;
@@ -166,6 +171,8 @@ public final class MatchManager {
         ServerLivingEntityEvents.AFTER_DAMAGE.register(this::afterDamage);
         ServerLivingEntityEvents.ALLOW_DEATH.register(this::allowDeath);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onDisconnect(handler.getPlayer()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                onReconnect(handler.getPlayer(), server));
     }
 
     // ------------------------------------------------------------------
@@ -480,6 +487,8 @@ public final class MatchManager {
         naginiRespawns.remove(player.getUUID());
         }
         profile.clearShield();
+        ShieldTags.clear(player);
+        ShieldAttributes.remove(player);
         profile.resetResilience();
 
         if (!lobby) {
@@ -633,6 +642,7 @@ public final class MatchManager {
         roundWins.put(Team.RED, 0);
         roundWins.put(Team.BLUE, 0);
         roundNumber = 1;
+        roundTicks = 0;
         lastRoundWinner = null;
         winner = null;
 
@@ -698,6 +708,8 @@ public final class MatchManager {
         // match or an actual class change clears them.
         profile.mana = profile.maxResource();
         profile.clearShield();
+        ShieldTags.clear(player);
+        ShieldAttributes.remove(player);
         profile.resetResilience();
         if (profile.blackFlashCharges > 0) {
             Spell ultimate = profile.playerClass() == null
@@ -756,6 +768,7 @@ public final class MatchManager {
         phaseTicks = 0;
         hudTicks = 0;
         boundaryTicks = 0;
+        roundTicks = 0;
         broadcast(Component.translatable("game.arcane_clash.round_fight",
                 Integer.toString(roundNumber)).withStyle(ChatFormatting.GOLD));
         refreshAllHud();
@@ -778,6 +791,7 @@ public final class MatchManager {
         }
 
         roundNumber++;
+        roundTicks = 0;
         for (PlayerProfile profile : participants.values()) {
             ServerPlayer player = online(profile);
             if (player != null) {
@@ -862,11 +876,14 @@ public final class MatchManager {
         naginiRespawns.clear();
         phase = GamePhase.CLOSED;
         phaseTicks = 0;
+        roundTicks = 0;
         broadcast(Component.translatable("game.arcane_clash.reset").withStyle(ChatFormatting.GRAY));
     }
 
     private void restoreLobby(ServerPlayer player, PlayerProfile profile) {
         profile.clearShield();
+        ShieldTags.clear(player);
+        ShieldAttributes.remove(player);
         profile.resetResilience();
         if (profile.savedInventory != null) {
             restoreInventory(player, profile.savedInventory);
@@ -907,9 +924,12 @@ public final class MatchManager {
 
     private void tick(MinecraftServer server) {
         this.server = server;
+        long now = server.overworld().getGameTime();
         tickNaginiRespawns();
         tickCombatStates();
         tickDomains();
+        SkillBeamFx.tick(server);
+        tickDisconnects(now);
 
         switch (phase) {
             case COUNTDOWN -> {
@@ -926,6 +946,9 @@ public final class MatchManager {
             case RUNNING -> {
                 regenerateMana();
                 tickChannels();
+                if (tickRoundTimer(server, now)) {
+                    return;
+                }
                 if (activeMatchMode.isCapture()) {
                     tickCapture(server);
                 }
@@ -957,8 +980,96 @@ public final class MatchManager {
                     regenerateMana();
                     tickChannels();
                 }
+                if (phase == GamePhase.WAITING) {
+                    maybeAutoStart(server, now);
+                }
             }
             default -> {
+            }
+        }
+    }
+
+    /** Applies the configured round time limit; true when the round ended. */
+    private boolean tickRoundTimer(MinecraftServer server, long now) {
+        int limitSeconds = ConfigManager.get().roundTimeSeconds;
+        if (limitSeconds <= 0) {
+            return false;
+        }
+        if (++roundTicks < limitSeconds * 20) {
+            return false;
+        }
+        roundTicks = 0;
+        Team winner = timeoutWinner();
+        Component winnerName = winner == null
+                ? Component.translatable("menu.arcane_clash.none")
+                : winner.displayName();
+        broadcast(Component.translatable("game.arcane_clash.round_timeout", winnerName)
+                .withStyle(ChatFormatting.YELLOW));
+        completeRound(winner, false);
+        return true;
+    }
+
+    private Team timeoutWinner() {
+        long redAlive = aliveCount(Team.RED);
+        long blueAlive = aliveCount(Team.BLUE);
+        if (redAlive != blueAlive) {
+            return redAlive > blueAlive ? Team.RED : Team.BLUE;
+        }
+        double redHealth = teamHealth(Team.RED);
+        double blueHealth = teamHealth(Team.BLUE);
+        if (Math.abs(redHealth - blueHealth) < 1.0E-4) {
+            return null;
+        }
+        return redHealth > blueHealth ? Team.RED : Team.BLUE;
+    }
+
+    private double teamHealth(Team team) {
+        double total = 0.0;
+        for (PlayerProfile profile : participants.values()) {
+            if (profile.team != team || !profile.alive) {
+                continue;
+            }
+            ServerPlayer player = online(profile);
+            if (player != null) {
+                total += player.getHealth();
+            }
+        }
+        return total;
+    }
+
+    private void maybeAutoStart(MinecraftServer server, long now) {
+        if (!ConfigManager.get().autoStartWhenFull) {
+            return;
+        }
+        if (onlineParticipantCount(Team.RED) < teamSize()
+                || onlineParticipantCount(Team.BLUE) < teamSize()) {
+            return;
+        }
+        if (now - lastAutoStartAttempt < 20L) {
+            return;
+        }
+        lastAutoStartAttempt = now;
+        start(server);
+    }
+
+    private void tickDisconnects(long now) {
+        List<UUID> expired = new ArrayList<>();
+        for (PlayerProfile profile : participants.values()) {
+            if (profile.disconnectedUntil > 0L && now >= profile.disconnectedUntil) {
+                expired.add(profile.uuid);
+            }
+        }
+        for (UUID uuid : expired) {
+            PlayerProfile profile = participants.remove(uuid);
+            if (profile == null) {
+                continue;
+            }
+            profile.disconnectedUntil = 0L;
+            if (phase == GamePhase.RUNNING && profile.alive) {
+                profile.alive = false;
+                broadcast(Component.translatable("game.arcane_clash.disconnect_expired")
+                        .withStyle(ChatFormatting.RED));
+                checkWin();
             }
         }
     }
@@ -999,22 +1110,24 @@ public final class MatchManager {
         }
         long now = server.overworld().getGameTime();
         tickCombatStates(participants.values(), now);
-        if (preMatchCastingAllowed()) {
-            tickCombatStates(lobbyChoices.values(), now);
-        }
+        // Lobby profiles are also ticked so the R-key shield can be tested in
+        // single-player before a match starts.
+        tickCombatStates(lobbyChoices.values(), now);
     }
 
     private void tickCombatStates(Collection<PlayerProfile> profiles, long now) {
         for (PlayerProfile profile : profiles) {
             if (profile.shield > 0 && now > profile.shieldExpireTick) {
                 profile.expireShield(now);
+                ServerPlayer expired = online(profile);
+                ShieldTags.clear(expired);
+                ShieldAttributes.remove(expired);
             }
 
             ServerPlayer player = online(profile);
             if (player != null && profile.hasShield(now)) {
-                // Heavy 2: slowness II approximates the documented -22% speed.
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
-                        10, 1, false, false, true));
+                ShieldAttributes.apply(player);
+                ShieldVisual.tick(player, profile, now);
             }
             if (player != null && profile.mana < 0.0) {
                 player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
@@ -1147,7 +1260,14 @@ public final class MatchManager {
         return true;
     }
 
-    private static boolean isBehindShield(ServerPlayer victim, ServerPlayer attacker) {
+    private static boolean isBasicShieldAttack(DamageSource source) {
+        return source.is(DamageTypes.PLAYER_ATTACK)
+                || source.is(DamageTypes.MOB_ATTACK)
+                || source.is(DamageTypes.MOB_PROJECTILE)
+                || source.is(DamageTypes.ARROW);
+    }
+
+    private static boolean isBehindShield(ServerPlayer victim, Entity attacker) {
         if (attacker == null) {
             return false;
         }
@@ -1252,8 +1372,13 @@ public final class MatchManager {
                 domain, center, now + CombatTuning.DOMAIN_DURATION_TICKS));
 
         ServerLevel level = caster.serverLevel();
-        SpellVfx.domain(level, center, domain.radius(), domain.color(), 60);
-        SpellVfx.ring(level, center, domain.radius(), domain.color(), 40);
+        boolean previousVfx = SpellVfx.setEnabled(true);
+        try {
+            SpellVfx.domain(level, center, domain.radius(), domain.color(), 60);
+            SpellVfx.ring(level, center, domain.radius(), domain.color(), 40);
+        } finally {
+            SpellVfx.setEnabled(previousVfx);
+        }
         Spell spell = SpellRegistry.get(spellId);
         Component name = spell == null
                 ? Component.literal(spellId.getPath())
@@ -1286,9 +1411,11 @@ public final class MatchManager {
                 continue;
             }
 
+            double reduction = now < targetProfile.barrierUntil
+                    ? Math.max(0.0, Math.min(1.0, targetProfile.barrierReduction))
+                    : 0.0;
             target.hurt(level.damageSources().indirectMagic(caster, caster),
-                    (float) (domain.damagePerSecond()
-                            * (now < targetProfile.barrierUntil ? 0.4 : 1.0)));
+                    (float) (domain.damagePerSecond() * (1.0 - reduction)));
             if (now >= targetProfile.barrierUntil) {
                 // A barrier also shrugs off the domain's sure-hit control.
                 applyDomainEffect(domain.effect(), target, targetProfile, level);
@@ -1296,8 +1423,13 @@ public final class MatchManager {
         }
 
         if (now % 40 == 0) {
-            SpellVfx.ring(level, instance.center(), domain.radius(),
-                    domain.color(), 28);
+            boolean previousVfx = SpellVfx.setEnabled(true);
+            try {
+                SpellVfx.ring(level, instance.center(), domain.radius(),
+                        domain.color(), 28);
+            } finally {
+                SpellVfx.setEnabled(previousVfx);
+            }
         }
     }
 
@@ -1625,7 +1757,90 @@ public final class MatchManager {
         return true;
     }
 
+    /**
+     * R-key shield activation. Separate from the four spell slots: wizards and
+     * death eaters need a wand, jujutsu characters raise their bare hand, and
+     * muggles have no magic shield.
+     */
+    public void activateShield(ServerPlayer player) {
+        boolean preMatch = preMatchCastingAllowed();
+        PlayerProfile profile = participants.get(player.getUUID());
+        if (profile == null) {
+            profile = hudProfile(player);
+        }
+        if (profile == null && preMatch) {
+            profile = lobbyProfile(player);
+        }
+        if (profile == null || !profile.alive) {
+            return;
+        }
+        boolean singleplayerTest = server != null && server.isSingleplayer();
+        if (phase != GamePhase.RUNNING && !preMatch && !singleplayerTest) {
+            player.displayClientMessage(Component.translatable("game.arcane_clash.not_running")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+
+        PlayerClass playerClass = profile.playerClass();
+        if (playerClass == null) {
+            return;
+        }
+        Faction faction = playerClass.faction();
+        if (faction == Faction.MUGGLE) {
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.shield_unavailable")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (isWandUser(playerClass) && !holdingWand(player)) {
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.wand_required")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+
+        long now = player.serverLevel().getGameTime();
+        if (now < profile.domainLockUntil) {
+            player.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.domain_locked")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (!profile.canOpenShield(now)) {
+            long remaining = Math.max(profile.shieldCooldownUntil,
+                    profile.shieldBreakUntil) - now;
+            player.displayClientMessage(Component.translatable(
+                            "spell.arcane_clash.protego.cooldown",
+                            String.format(Locale.ROOT, "%.1f",
+                                    Math.max(0L, remaining) / 20.0))
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+
+        if (profile.hasShield(now)) {
+            profile.refreshShield(now);
+        } else {
+            profile.openShield(now, ShieldColor.random(player.getRandom()));
+        }
+        ShieldAttributes.apply(player);
+        ShieldVisual.expand(player, profile, now);
+        ShieldTags.apply(player, profile);
+        player.displayClientMessage(Component.translatable(
+                        "game.arcane_clash.shield_opened")
+                .withStyle(ChatFormatting.AQUA), true);
+        player.playNotifySound(SoundEvents.ENCHANTMENT_TABLE_USE,
+                SoundSource.PLAYERS, 0.8F, 1.25F);
+        refreshHud(player);
+    }
+
     public void castSpell(ServerPlayer player, int slot) {
+        // The R-key shield is not a spell slot. Handle it before any profile /
+        // phase gate; activateShield resolves the lobby profile and does its
+        // own single-player / match checks.
+        if (slot == 5) {
+            activateShield(player);
+            return;
+        }
         boolean preMatch = preMatchCastingAllowed();
         PlayerProfile profile = participants.get(player.getUUID());
         if (profile == null && preMatch) {
@@ -1772,13 +1987,19 @@ public final class MatchManager {
         profile.lastSpellId = spell.id();
         profile.lastSpellTick = now;
         player.removeEffect(MobEffects.INVISIBILITY);
-        SpellEffects.castBurst(player, profile, spell.isUltimate());
-        if (spell.channelTicks() > 0) {
-            startChannel(player, profile, spell, slot);
-            return;
+        SkillBeamFx.spawn(player, profile, spell);
+        boolean previousVfx = SpellVfx.setEnabled(showsSkillVfx(spell, profile));
+        try {
+            SpellEffects.castBurst(player, profile, spell.isUltimate());
+            if (spell.channelTicks() > 0) {
+                startChannel(player, profile, spell, slot);
+                return;
+            }
+            profile.cooldowns.put(spell.id(), now + profile.cooldownTicks(spell));
+            spell.cast(player, profile);
+        } finally {
+            SpellVfx.setEnabled(previousVfx);
         }
-        profile.cooldowns.put(spell.id(), now + profile.cooldownTicks(spell));
-        spell.cast(player, profile);
         refreshHud(player);
     }
 
@@ -1840,9 +2061,14 @@ public final class MatchManager {
             if (now >= channel.endTick()) {
                 iterator.remove();
                 if (spell != null) {
-                    spell.onChannelEnd(player, profile, target);
-                    spell.cast(player, profile);
-                    SpellEffects.castBurst(player, profile, spell.isUltimate());
+                    boolean previousVfx = SpellVfx.setEnabled(showsSkillVfx(spell, profile));
+                    try {
+                        spell.onChannelEnd(player, profile, target);
+                        spell.cast(player, profile);
+                        SpellEffects.castBurst(player, profile, spell.isUltimate());
+                    } finally {
+                        SpellVfx.setEnabled(previousVfx);
+                    }
                     // Always refresh the cooldown when the channel completes.
                     // (Avada already started its cooldown at channel start.)
                     // Yuji's ultimate enters cooldown only after its three
@@ -1862,7 +2088,14 @@ public final class MatchManager {
             if (spell != null) {
                 int elapsed = (int) (now - channel.startTick());
                 int total = (int) (channel.endTick() - channel.startTick());
-                if (!spell.onChannelTick(player, profile, target, elapsed, total)) {
+                boolean previousVfx = SpellVfx.setEnabled(showsSkillVfx(spell, profile));
+                boolean keepChannel;
+                try {
+                    keepChannel = spell.onChannelTick(player, profile, target, elapsed, total);
+                } finally {
+                    SpellVfx.setEnabled(previousVfx);
+                }
+                if (!keepChannel) {
                     iterator.remove();
                     // A channel that aborts (target died / left range / the
                     // opening raycast missed) still consumes its cooldown.
@@ -1879,10 +2112,15 @@ public final class MatchManager {
                 }
             }
 
-            if (now % 3 == 0) {
+            if (now % 3 == 0 && spell != null) {
                 int elapsed = (int) (now - channel.startTick());
                 int total = (int) Math.max(1, channel.endTick() - channel.startTick());
-                SpellEffects.channelPulse(player, profile, elapsed, total);
+                boolean previousVfx = SpellVfx.setEnabled(showsSkillVfx(spell, profile));
+                try {
+                    SpellEffects.channelPulse(player, profile, elapsed, total);
+                } finally {
+                    SpellVfx.setEnabled(previousVfx);
+                }
             }
         }
     }
@@ -2067,17 +2305,28 @@ public final class MatchManager {
      */
     private void afterDamage(LivingEntity victim, DamageSource source,
                              float baseDamage, float damageTaken, boolean blocked) {
-        if (!(source.getEntity() instanceof ServerPlayer attacker)) {
-            return;
-        }
-        if (!source.is(DamageTypes.PLAYER_ATTACK)) {
+        if (!(source.getEntity() instanceof ServerPlayer attacker)
+                || damageTaken <= 0.0F) {
             return;
         }
         PlayerProfile profile = participants.get(attacker.getUUID());
         if (profile == null && preMatchCastingAllowed()) {
             profile = lobbyChoices.get(attacker.getUUID());
         }
-        if (profile == null || damageTaken <= 0.0F) {
+        if (profile == null) {
+            return;
+        }
+
+        // Every landed player-caused spell hit can forward to
+        // arcane_hit_effects; plain melee is not mapped to a spell.
+        boolean basicAttack = source.is(DamageTypes.PLAYER_ATTACK);
+        long now = victim.level().getGameTime();
+        if (!basicAttack && profile.lastSpellId != null
+                && now - profile.lastSpellTick <= 100L) {
+            playHitEffect(victim, SpellRegistry.get(profile.lastSpellId));
+        }
+
+        if (!basicAttack) {
             return;
         }
         PlayerClass playerClass = profile.playerClass();
@@ -2105,11 +2354,50 @@ public final class MatchManager {
         BlackFlash.apply(attacker, victim, damageTaken);
     }
 
+    /** Maps a landed spell to the optional arcane_hit_effects effect type. */
+    private static void playHitEffect(LivingEntity victim, Spell spell) {
+        if (spell == null || Domains.isDomain(spell.id())) {
+            return;
+        }
+        SpellTag tag = spell.tag();
+        if (tag == SpellTag.UTILITY) {
+            return;
+        }
+        if ("stupefy".equals(spell.id().getPath())) {
+            HitEffectBridge.playStupefy(victim);
+        } else if (tag == SpellTag.CONTROL) {
+            HitEffectBridge.playControl(victim);
+        } else {
+            HitEffectBridge.playDamage(victim);
+        }
+    }
+
+    /**
+     * Ultimates always show VFX. Death Eater black magic, Muggle gear and
+     * Jujutsu techniques keep their original effects; wizard regular skills
+     * are the only ones left without custom VFX.
+     */
+    private static boolean showsSkillVfx(Spell spell, PlayerProfile profile) {
+        if (spell == null || spell.isUltimate()) {
+            return true;
+        }
+        PlayerClass playerClass = profile == null ? null : profile.playerClass();
+        if (playerClass == null) {
+            return false;
+        }
+        Faction faction = playerClass.faction();
+        return faction == Faction.DEATH_EATER
+                || faction == Faction.MUGGLE
+                || faction == Faction.JUJUTSU;
+    }
+
     private boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
         if (victim instanceof PlayerDummyEntity) {
             return true;
         }
-        ServerPlayer attacker = source.getEntity() instanceof ServerPlayer player ? player : null;
+        Entity attackerEntity = source.getEntity() != null
+                ? source.getEntity() : source.getDirectEntity();
+        ServerPlayer attacker = attackerEntity instanceof ServerPlayer player ? player : null;
         if (victim instanceof NaginiEntity nagini) {
             // /kill and other admin-level damage always works.
             if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
@@ -2126,6 +2414,44 @@ public final class MatchManager {
         boolean attackerInMatch = attacker != null && participants.containsKey(attacker.getUUID());
 
         if (!victimInMatch && !attackerInMatch) {
+            // Outside a match (single-player / lobby), still let an active
+            // shield block basic wand hits, punches and ordinary mob attacks.
+            if (victim instanceof ServerPlayer shieldVictim) {
+                PlayerProfile shieldProfile = lobbyChoices.get(shieldVictim.getUUID());
+                if (shieldProfile == null) {
+                    shieldProfile = hudProfile(shieldVictim);
+                }
+                if (shieldProfile != null) {
+                    long shieldNow = victim.level().getGameTime();
+                    if (shieldProfile.shield > 0
+                            && shieldNow > shieldProfile.shieldExpireTick) {
+                        shieldProfile.expireShield(shieldNow);
+                        ShieldTags.clear(shieldVictim);
+                    } else if (shieldProfile.hasShield(shieldNow)
+                            && (isBasicShieldAttack(source) || isShieldBlockable(source))
+                            && !isBehindShield(shieldVictim, attackerEntity)) {
+                        boolean shieldBasic = isBasicShieldAttack(source);
+                        double shieldDamage = shieldBasic
+                                ? CombatTuning.SHIELD_BASIC_DAMAGE
+                                : CombatTuning.SHIELD_MISMATCH_DAMAGE;
+                        double remaining = shieldProfile.shield - shieldDamage;
+                        if (remaining > 0.0) {
+                            shieldProfile.shield = remaining;
+                            shieldVictim.displayClientMessage(Component.translatable(
+                                            "hud.arcane_clash.shield_hit",
+                                            Integer.toString((int) Math.ceil(remaining)))
+                                    .withStyle(ChatFormatting.AQUA), true);
+                            return false;
+                        }
+                        shieldProfile.breakShield(shieldNow);
+                        ShieldTags.clear(shieldVictim);
+                        ShieldAttributes.remove(shieldVictim);
+                        shieldVictim.displayClientMessage(Component.translatable(
+                                        "hud.arcane_clash.shield_broken")
+                                .withStyle(ChatFormatting.RED), true);
+                    }
+                }
+            }
             return true;
         }
         if (phase != GamePhase.RUNNING) {
@@ -2164,7 +2490,7 @@ public final class MatchManager {
         long now = victim.level().getGameTime();
         PlayerProfile attackerProfile = attacker == null ? null
                 : participants.get(attacker.getUUID());
-        boolean basic = source.is(DamageTypes.PLAYER_ATTACK);
+        boolean basic = isBasicShieldAttack(source);
         Spell spell = null;
         if (!basic && attackerProfile != null && attackerProfile.lastSpellId != null
                 && now - attackerProfile.lastSpellTick <= 100L) {
@@ -2184,9 +2510,12 @@ public final class MatchManager {
         if (shieldVictim != null && victimProfile.shield > 0 && shieldRelevant) {
             if (now > victimProfile.shieldExpireTick) {
                 victimProfile.expireShield(now);
-            } else if (!isBehindShield(shieldVictim, attacker)) {
+                ShieldTags.clear(shieldVictim);
+            } else if (!isBehindShield(shieldVictim, attackerEntity)) {
                 if (interaction == ShieldInteraction.SHATTER) {
                     victimProfile.breakShield(now);
+                    ShieldTags.clear(shieldVictim);
+                    ShieldAttributes.remove(shieldVictim);
                     shieldVictim.displayClientMessage(Component.translatable(
                                     "hud.arcane_clash.shield_broken")
                             .withStyle(ChatFormatting.RED), true);
@@ -2208,6 +2537,8 @@ public final class MatchManager {
                         }
                     } else {
                         victimProfile.breakShield(now);
+                        ShieldTags.clear(shieldVictim);
+                        ShieldAttributes.remove(shieldVictim);
                         shieldVictim.displayClientMessage(Component.translatable(
                                         "hud.arcane_clash.shield_broken")
                                 .withStyle(ChatFormatting.RED), true);
@@ -2320,6 +2651,8 @@ public final class MatchManager {
 
         profile.alive = false;
         profile.clearShield();
+        ShieldTags.clear(player);
+        ShieldAttributes.remove(player);
         profile.resetResilience();
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
@@ -2768,15 +3101,34 @@ public final class MatchManager {
     }
 
     private void onDisconnect(ServerPlayer player) {
-        PlayerProfile profile = participants.remove(player.getUUID());
+        PlayerProfile profile = participants.get(player.getUUID());
+        ShieldTags.clear(player);
+        ShieldAttributes.remove(player);
         channels.remove(player.getUUID());
         domains.remove(player.getUUID());
         NaginiEntity.despawnFor(player);
         naginiRespawns.remove(player.getUUID());
         lobbyChoices.remove(player.getUUID());
+
         if (profile == null) {
             return;
         }
+
+        boolean livePhase = phase == GamePhase.COUNTDOWN
+                || phase == GamePhase.RUNNING
+                || phase == GamePhase.ROUND_END;
+        int graceSeconds = ConfigManager.get().reconnectGraceSeconds;
+        if (livePhase && graceSeconds > 0) {
+            profile.disconnectedUntil = player.serverLevel().getGameTime()
+                    + graceSeconds * 20L;
+            profile.clearShield();
+            broadcast(Component.translatable("game.arcane_clash.disconnected",
+                    player.getName()).withStyle(ChatFormatting.YELLOW));
+            refreshAllHud();
+            return;
+        }
+
+        participants.remove(player.getUUID());
         broadcast(Component.translatable("game.arcane_clash.left", player.getName()));
         if (phase == GamePhase.RUNNING && profile.alive) {
             broadcast(Component.translatable("game.arcane_clash.eliminated", player.getName())
@@ -2784,6 +3136,48 @@ public final class MatchManager {
             checkWin();
         }
         refreshAllHud();
+    }
+
+    /** Restores a participant who reconnects within the grace period. */
+    private void onReconnect(ServerPlayer player, MinecraftServer server) {
+        this.server = server;
+        PlayerProfile profile = participants.get(player.getUUID());
+        if (profile == null || profile.disconnectedUntil <= 0L) {
+            return;
+        }
+        profile.disconnectedUntil = 0L;
+        player.removeAllEffects();
+        player.clearFire();
+
+        if (profile.alive) {
+            player.setGameMode(GameType.ADVENTURE);
+            player.setHealth(player.getMaxHealth());
+            player.setAbsorptionAmount(0.0F);
+            if (arena != null) {
+                ServerLevel level = arena.level(server);
+                Vec3 spawn = profile.team == null ? arena.center() : arena.spawn(profile.team);
+                if (level != null) {
+                    player.teleportTo(level, spawn.x, spawn.y, spawn.z,
+                            player.getYRot(), player.getXRot());
+                }
+            }
+            giveWand(player, profile);
+        } else {
+            player.setGameMode(GameType.SPECTATOR);
+            if (arena != null) {
+                ServerLevel level = arena.level(server);
+                Vec3 spawn = arena.spectatorSpawn();
+                if (level != null) {
+                    player.teleportTo(level, spawn.x, spawn.y, spawn.z,
+                            player.getYRot(), player.getXRot());
+                }
+            }
+        }
+
+        refreshHud(player);
+        sendSpellUnlocks(player);
+        broadcast(Component.translatable("game.arcane_clash.reconnected",
+                player.getName()).withStyle(ChatFormatting.GREEN));
     }
 
     // ------------------------------------------------------------------

@@ -25,19 +25,19 @@ public final class ClassCatalog {
         // Hogwarts houses.
         register("harry_potter", Faction.WIZARD, House.GRYFFINDOR, ChatFormatting.GOLD,
                 110, 11.0, "harry_patronus_resonance", "expecto_patronum",
-                List.of("expelliarmus", "stupefy", "apparition", "protego"));
+                List.of("expelliarmus", "stupefy", "apparition", "incendio"));
         register("hermione_granger", Faction.WIZARD, House.GRYFFINDOR, ChatFormatting.GOLD,
                 100, 8.0, "hermione_study", "hermione_barrier",
-                List.of("protego", "expelliarmus", "incendio", "episkey"));
+                List.of("finite_incantatem", "expelliarmus", "incendio", "episkey"));
         register("cedric_digory", Faction.WIZARD, House.HUFFLEPUFF, ChatFormatting.YELLOW,
                 120, 12.0, "cedric_hufflepuff_trait", "cedric_ultimate",
-                List.of("episkey", "protego", "incarcerous", "stupefy"));
+                List.of("episkey", "incendio", "incarcerous", "stupefy"));
         register("luna_lovegood", Faction.WIZARD, House.RAVENCLAW, ChatFormatting.AQUA,
                 110, 11.0, "luna_keen_eye", "luna_ultimate",
                 List.of("lumos", "nox", "apparition", "stupefy"));
         register("severus_snape", Faction.WIZARD, House.SLYTHERIN, ChatFormatting.DARK_GREEN,
                 110, 11.0, "snape_potions", "snape_ultimate",
-                List.of("incendio", "incarcerous", "stupefy", "protego"));
+                List.of("incendio", "incarcerous", "stupefy", "finite_incantatem"));
 
         // Death Eaters.
         register("voldemort", Faction.DEATH_EATER, House.NONE, ChatFormatting.DARK_RED,
@@ -92,7 +92,7 @@ public final class ClassCatalog {
         register("megumi_fushiguro", Faction.JUJUTSU, House.NONE, ChatFormatting.DARK_AQUA,
                 100, 7.0, "megumi_shadows", "megumi_ultimate",
                 List.of("megumi_divine_dogs", "megumi_nue", "simple_domain",
-                        "cursed_energy_shield"));
+                        "cursed_energy_discharge"));
         register("hanami", Faction.JUJUTSU, House.NONE, ChatFormatting.DARK_GREEN,
                 100, 7.0, "hanami_nature", "hanami_ultimate",
                 List.of("hanami_vines", "hanami_barrier", "hanami_flower_field",
@@ -100,11 +100,11 @@ public final class ClassCatalog {
         register("aoi_todo", Faction.JUJUTSU, House.NONE, ChatFormatting.GOLD,
                 100, 7.0, "todo_partner", "todo_ultimate",
                 List.of("todo_boogie_woogie", "cursed_energy_reinforcement",
-                        "simple_domain", "cursed_energy_shield"));
+                        "simple_domain", "cursed_energy_discharge"));
         register("dagon", Faction.JUJUTSU, House.NONE, ChatFormatting.BLUE,
                 100, 7.0, "dagon_aquatic", "dagon_ultimate",
                 List.of("dagon_tide", "dagon_water_pressure", "simple_domain",
-                        "cursed_energy_shield"));
+                        "cursed_energy_discharge"));
     }
 
     private static void register(String id, Faction faction, House house,

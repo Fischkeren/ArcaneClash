@@ -8,7 +8,10 @@ import com.arcaneclash.game.CombatTuning;
 import com.arcaneclash.game.Faction;
 import com.arcaneclash.game.MatchManager;
 import com.arcaneclash.game.PlayerProfile;
+import com.arcaneclash.game.ShieldAttributes;
 import com.arcaneclash.game.ShieldColor;
+import com.arcaneclash.game.ShieldTags;
+import com.arcaneclash.game.ShieldVisual;
 import com.arcaneclash.sound.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -56,7 +59,6 @@ public final class SpellCatalog {
         register("expelliarmus", 20, 200, SpellCatalog::castExpelliarmus);
 
         register("episkey", 35, 200, SpellCatalog::castEpiskey);
-        register("protego", 25, 280, SpellCatalog::castProtego);
 
         register("incarcerous", 30, 240, SpellCatalog::castIncarcerous);
         register("incendio", 40, 180, SpellCatalog::castIncendio);
@@ -128,8 +130,6 @@ public final class SpellCatalog {
         // Jujutsu universal technique pool (characters are added later).
         register("cursed_energy_reinforcement", 20, 140,
                 SpellCatalog::castCursedEnergyReinforcement);
-        register("cursed_energy_shield", 20, 280,
-                SpellCatalog::castCursedEnergyShield);
         register("cursed_energy_discharge", 8, 40,
                 SpellCatalog::castCursedEnergyDischarge);
         register("reverse_cursed_technique", 40, 400,
@@ -216,7 +216,6 @@ public final class SpellCatalog {
                 ArcaneClash.id("stupefy"),
                 ArcaneClash.id("expelliarmus"),
                 ArcaneClash.id("episkey"),
-                ArcaneClash.id("protego"),
                 ArcaneClash.id("incarcerous"),
                 ArcaneClash.id("incendio"),
                 ArcaneClash.id("apparition"),
@@ -244,7 +243,6 @@ public final class SpellCatalog {
         SpellPoolRegistry.register(new SpellPool(ArcaneClash.id("jujutsu"),
                 Faction.JUJUTSU, List.of(
                 ArcaneClash.id("cursed_energy_reinforcement"),
-                ArcaneClash.id("cursed_energy_shield"),
                 ArcaneClash.id("cursed_energy_discharge"),
                 ArcaneClash.id("reverse_cursed_technique"),
                 ArcaneClash.id("simple_domain"),
@@ -415,15 +413,7 @@ public final class SpellCatalog {
                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.6F);
     }
 
-    private static void castProtego(ServerPlayer caster, PlayerProfile profile) {
-        openShield(caster, profile);
-    }
-
-    private static void castCursedEnergyShield(ServerPlayer caster, PlayerProfile profile) {
-        openShield(caster, profile);
-    }
-
-    /** Shared V1.1 shield activation for Protego and the jujutsu shield. */
+    /** Plant barrier: shares the R-key shield state and presentation. */
     private static void openShield(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
         long now = level.getGameTime();
@@ -448,10 +438,12 @@ public final class SpellCatalog {
         }
 
         caster.setAbsorptionAmount(0.0F);
-        int color = profile.shieldColor == ShieldColor.RED
-                ? SpellVfx.CRIMSON
-                : SpellVfx.GOLD;
-        SpellVfx.shield(caster, color, 41);
+        ShieldAttributes.apply(caster);
+        ShieldVisual.expand(caster, profile, now);
+        ShieldTags.apply(caster, profile);
+        caster.displayClientMessage(Component.translatable(
+                        "game.arcane_clash.shield_opened")
+                .withStyle(ChatFormatting.AQUA), true);
 
         for (int i = 0; i < 28; i++) {
             double angle = i * Math.PI * 2.0 / 28.0;
@@ -656,6 +648,7 @@ public final class SpellCatalog {
 
     private static void castExpectoPatronum(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
+        long now = level.getGameTime();
         Vec3 start = caster.getEyePosition();
         Vec3 direction = caster.getViewVector(1.0F).normalize();
         Vec3 end = start.add(direction.scale(24.0));
@@ -677,9 +670,16 @@ public final class SpellCatalog {
         List<ServerPlayer> allies = playersInRadius(caster, 10.0, true);
         if (allies.isEmpty()) {
             dispelCurses(caster);
+            profile.barrierUntil = now + 100;
+            profile.barrierReduction = 0.5;
         } else {
             for (ServerPlayer ally : allies) {
                 dispelCurses(ally);
+                PlayerProfile allyProfile = MatchManager.INSTANCE.profile(ally);
+                if (allyProfile != null) {
+                    allyProfile.barrierUntil = now + 100;
+                    allyProfile.barrierReduction = 0.5;
+                }
             }
         }
 
@@ -751,6 +751,7 @@ public final class SpellCatalog {
                 // Control immunity and the extra domain damage reduction are
                 // read from this tick stamp by MatchManager.
                 allyProfile.barrierUntil = now + 80;
+                allyProfile.barrierReduction = 0.6;
                 allyProfile.domainLockUntil = 0L;
             }
             clearDebuffs(ally);
@@ -1199,6 +1200,13 @@ public final class SpellCatalog {
             if (enemy instanceof ServerPlayer target) {
                 Vec3 casterPos = caster.position();
                 Vec3 targetPos = target.position();
+                if (!safeSwapDestination(caster, targetPos)
+                        || !safeSwapDestination(target, casterPos)) {
+                    caster.displayClientMessage(Component.translatable(
+                                    "game.arcane_clash.swap_blocked")
+                            .withStyle(ChatFormatting.RED), true);
+                    return;
+                }
                 caster.teleportTo(level, targetPos.x, targetPos.y, targetPos.z,
                         caster.getYRot(), caster.getXRot());
                 target.teleportTo(level, casterPos.x, casterPos.y, casterPos.z,
@@ -1234,6 +1242,13 @@ public final class SpellCatalog {
         }
         Vec3 casterPos = caster.position();
         Vec3 targetPos = nearest.position();
+        if (!safeSwapDestination(caster, targetPos)
+                || !safeSwapDestination(nearest, casterPos)) {
+            caster.displayClientMessage(Component.translatable(
+                            "game.arcane_clash.swap_blocked")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
         caster.teleportTo(level, targetPos.x, targetPos.y, targetPos.z,
                 caster.getYRot(), caster.getXRot());
         nearest.teleportTo(level, casterPos.x, casterPos.y, casterPos.z,
@@ -1297,6 +1312,11 @@ public final class SpellCatalog {
         SpellVfx.impact(level, end, 1.4, SpellVfx.WATER, 16);
         level.playSound(null, end.x, end.y, end.z,
                 SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 1.4F, 0.6F);
+    }
+
+    private static boolean safeSwapDestination(ServerPlayer player, Vec3 destination) {
+        AABB moved = player.getBoundingBox().move(destination.subtract(player.position()));
+        return player.level().noCollision(player, moved);
     }
 
     private static void castDagonUltimate(ServerPlayer caster, PlayerProfile profile) {
@@ -2027,7 +2047,7 @@ public final class SpellCatalog {
         for (LivingEntity entity : blastTargets(caster, center, radius)) {
             double distance = entity.position().distanceTo(center);
             float damage = (float) (8.0 * Math.max(0.2, 1.0 - distance / radius));
-            entity.hurt(level.damageSources().explosion(null, null), damage);
+            entity.hurt(level.damageSources().explosion(caster, caster), damage);
         }
 
         SpellVfx.impact(level, center, 4.5, SpellVfx.FIRE, 15);
@@ -2125,6 +2145,9 @@ public final class SpellCatalog {
 
     private static void castSimpleDomain(ServerPlayer caster, PlayerProfile profile) {
         ServerLevel level = caster.serverLevel();
+        long now = level.getGameTime();
+        profile.barrierUntil = now + 60;
+        profile.barrierReduction = 0.3;
         caster.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1));
         caster.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         caster.removeEffect(MobEffects.LEVITATION);
@@ -2421,34 +2444,50 @@ public final class SpellCatalog {
             if (target instanceof ServerPlayer victim) {
                 PlayerProfile victimProfile = MatchManager.INSTANCE.profile(victim);
                 if (victimProfile == null) {
-                    victim.hurt(level.damageSources().magic(), 1000.0F);
-                    return;
-                }
-                if (victimProfile.playerClass() != null
-                        && victimProfile.playerClass().faction() == Faction.MUGGLE) {
-                    MatchManager.INSTANCE.killByDeathCurse(victim);
+                    victim.hurt(level.damageSources().magic(), 14.0F);
+                    applyAvadaBacklash(caster, profile);
                     return;
                 }
 
                 long now = level.getGameTime();
                 if (victimProfile.shield > 0 && now <= victimProfile.shieldExpireTick) {
-                    victimProfile.shield = 0.0;
-                    victimProfile.shieldBreakUntil = now + 1200;
-                    double multiplier = 1.0;
-                    PlayerClass victimClass = victimProfile.playerClass();
-                    if (victimClass != null && victimClass.passive() != null) {
-                        multiplier = victimClass.passive().deathCurseDamageMultiplier(victimProfile);
-                    }
-                    victim.hurt(level.damageSources().magic(), (float) (12.0 * multiplier));
+                    // 改制阿瓦达 is a shatter: clear the shield, apply the
+                    // normal 3-second break lock, and let the damage through.
+                    victimProfile.breakShield(now);
+                    ShieldTags.clear(victim);
+                    ShieldAttributes.remove(victim);
                     victim.displayClientMessage(Component.translatable(
                             "spell.arcane_clash.avada.shield_broken"), true);
-                } else {
-                    MatchManager.INSTANCE.killByDeathCurse(victim);
                 }
+
+                double multiplier = 1.0;
+                PlayerClass victimClass = victimProfile.playerClass();
+                if (victimClass != null && victimClass.passive() != null) {
+                    multiplier = victimClass.passive().deathCurseDamageMultiplier(victimProfile);
+                }
+
+                float maxHealth = victim.getMaxHealth();
+                if (victim.getHealth() <= maxHealth * 0.35F) {
+                    MatchManager.INSTANCE.killByDeathCurse(victim);
+                } else {
+                    // Above 35%: high damage but no execution.
+                    victim.hurt(level.damageSources().magic(), (float) (14.0 * multiplier));
+                }
+                applyAvadaBacklash(caster, profile);
                 return;
             }
 
-            target.hurt(level.damageSources().magic(), 1000.0F);
+            target.hurt(level.damageSources().magic(), 14.0F);
+            applyAvadaBacklash(caster, profile);
+        }
+
+        private static void applyAvadaBacklash(ServerPlayer caster, PlayerProfile profile) {
+            // 8-second, -40% defense backlash: DamageTakenMixin amplifies all
+            // incoming damage while this timestamp is active.
+            profile.defenseDropUntil = caster.serverLevel().getGameTime() + 160;
+            caster.displayClientMessage(Component.translatable(
+                            "spell.arcane_clash.avada.backlash")
+                    .withStyle(ChatFormatting.RED), true);
         }
 
         @Override
